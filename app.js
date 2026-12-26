@@ -530,10 +530,10 @@ function getEdgeFileUrl(item) {
 }
 
 // Smart multi-CDN auto-racer for mainland China ISPs (CERNET / Telecom / Unicom / Mobile)
-const DEFAULT_CDN_ORDER = ["edge", "jsd", "fastly"];
+const DEFAULT_CDN_ORDER = ["edge", "cfpages", "fastly", "gcore", "testingcf"];
 let CDN_ORDER = (() => {
   try {
-    const saved = JSON.parse(sessionStorage.getItem("whu_eis_cdn_order") || "null");
+    const saved = JSON.parse(sessionStorage.getItem("whu_eis_cdn_order_v47") || "null");
     if (Array.isArray(saved) && saved.length) {
       const clean = saved.filter((n) => DEFAULT_CDN_ORDER.includes(n));
       if (clean.length) return [...new Set([...clean, ...DEFAULT_CDN_ORDER])];
@@ -547,13 +547,18 @@ function buildCdnUrl(node, item) {
   const ref = (CATALOG && CATALOG.rev) || (CATALOG && CATALOG.branch) || "main";
   const ep = encodePath(item.p);
   if (node === "edge") return getEdgeFileUrl(item);
-  // jsDelivr supports PDF/images/code up to 20 MB, but returns 403 for Office binaries (.docx/.pptx/.xlsx)
+  if (node === "cfpages") {
+    if (location.hostname === "whu-eis-courseware.pages.dev") return null;
+    return `https://whu-eis-courseware.pages.dev/f/${encodeURIComponent(ref)}/${ep}`;
+  }
+  // jsDelivr mirrors support PDF/images/code up to 20 MB, but return 403 for Office binaries (.docx/.pptx/.xlsx)
   const lower = ((item && item.n) || "").toLowerCase();
   if ((item.s && item.s > 19.5) || /\.(docx?|pptx?|xlsx?|zip|rar|7z)$/i.test(lower) || ["doc", "ppt", "xls", "zip"].includes(item.k)) {
     if (!isHtmlItem(item)) return null;
   }
-  if (node === "jsd") return `https://cdn.jsdelivr.net/gh/${CATALOG.repo}@${ref}/${ep}`;
   if (node === "fastly") return `https://fastly.jsdelivr.net/gh/${CATALOG.repo}@${ref}/${ep}`;
+  if (node === "gcore") return `https://gcore.jsdelivr.net/gh/${CATALOG.repo}@${ref}/${ep}`;
+  if (node === "testingcf") return `https://testingcf.jsdelivr.net/gh/${CATALOG.repo}@${ref}/${ep}`;
   return null;
 }
 
@@ -586,23 +591,16 @@ let _cdnRaceStarted = false;
 function raceCdnNodes() {
   if (_cdnRaceStarted || !CATALOG || !CATALOG.rev) return;
   _cdnRaceStarted = true;
-  // On our dedicated Aliyun ESA domain (189324.xyz), keep same-origin ESA Edge locked as #1
-  // (live China benchmarks show 189324.xyz is 2x+ faster & far more stable than overseas jsDelivr/Fastly)
-  if (location.hostname === "189324.xyz" || location.hostname.endsWith(".189324.xyz")) {
-    CDN_ORDER = [...DEFAULT_CDN_ORDER];
-    return;
-  }
   try {
-    if (sessionStorage.getItem("whu_eis_cdn_order")) return;
+    if (sessionStorage.getItem("whu_eis_cdn_order_v47")) return;
   } catch {}
   const probeItem = { p: "00-培养方案与指南/电子信息学院培养方案要点.md", s: 0.01 };
   const winners = [];
   const probes = DEFAULT_CDN_ORDER.map((node) => {
-    const baseUrl = buildCdnUrl(node, probeItem);
-    if (!baseUrl) return Promise.resolve();
-    const probeUrl = node === "edge" ? `${baseUrl}?probe=1` : baseUrl;
+    const probeUrl = buildCdnUrl(node, probeItem);
+    if (!probeUrl) return Promise.resolve();
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 3800);
+    const timer = setTimeout(() => ctrl.abort(), 3200);
     const t0 = performance.now();
     return fetch(probeUrl, { method: "GET", cache: "no-store", signal: ctrl.signal, priority: "low" })
       .then((res) => (res.ok ? res.text() : Promise.reject(new Error("bad"))))
@@ -621,7 +619,7 @@ function raceCdnNodes() {
       winners.sort((a, b) => a.ms - b.ms);
       CDN_ORDER = [...new Set([...winners.map((w) => w.node), ...DEFAULT_CDN_ORDER])];
       try {
-        sessionStorage.setItem("whu_eis_cdn_order", JSON.stringify(CDN_ORDER));
+        sessionStorage.setItem("whu_eis_cdn_order_v47", JSON.stringify(CDN_ORDER));
       } catch {}
     }
   });
@@ -645,6 +643,7 @@ const BUCKET_DIR_BY_SHORT = {
 };
 
 // Dynamic script loader (lazy-loads PDF.js & docx-preview without blocking first paint!)
+const PDFJS_NPM_BASE = "https://registry.npmmirror.com/pdfjs-dist/3.11.174/files";
 const _loadedScripts = new Map();
 function loadScriptOnce(src) {
   if (_loadedScripts.has(src)) return _loadedScripts.get(src);
@@ -652,6 +651,9 @@ function loadScriptOnce(src) {
     const s = document.createElement("script");
     s.src = src;
     s.async = true;
+    if (src.startsWith("https://registry.npmmirror.com/")) {
+      s.crossOrigin = "anonymous";
+    }
     s.onload = () => resolve();
     s.onerror = () => {
       _loadedScripts.delete(src);
@@ -673,28 +675,75 @@ async function loadScriptWithFallback(urls) {
   throw new Error("All script sources failed");
 }
 
-let _pdfWorkerWarmed = false;
+let _pdfWorkerBlobUrl = null;
+let _pdfWorkerPromise = null;
+let _pdfUseNpmCmaps = true;
+let _pdfCmapsWarmed = false;
+
+function ensurePdfWorkerUrl() {
+  if (_pdfWorkerBlobUrl) return Promise.resolve(_pdfWorkerBlobUrl);
+  if (_pdfWorkerPromise) return _pdfWorkerPromise;
+  _pdfWorkerPromise = (async () => {
+    // Load 1.08 MB pdf.worker.min.js from Aliyun Mainland China CDN (registry.npmmirror.com, 20ms ping, ~4.8 MB/s!)
+    // and wrap in a same-origin Blob URL so zero overseas bandwidth is spent on PDF.js engine!
+    try {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 5000);
+      const res = await fetch(`${PDFJS_NPM_BASE}/build/pdf.worker.min.js`, { signal: ctrl.signal });
+      clearTimeout(timer);
+      if (res && res.ok) {
+        const buf = await res.arrayBuffer();
+        if (buf && buf.byteLength > 200000) {
+          _pdfWorkerBlobUrl = URL.createObjectURL(new Blob([buf], { type: "application/javascript" }));
+          _pdfUseNpmCmaps = true;
+          return _pdfWorkerBlobUrl;
+        }
+      }
+    } catch {}
+    _pdfUseNpmCmaps = false;
+    return "./vendor/pdfjs/pdf.worker.min.js?v=9";
+  })();
+  return _pdfWorkerPromise;
+}
+
+function getPdfCmapOpts() {
+  return _pdfUseNpmCmaps
+    ? {
+        cMapUrl: `${PDFJS_NPM_BASE}/cmaps/`,
+        cMapPacked: true,
+        standardFontDataUrl: `${PDFJS_NPM_BASE}/standard_fonts/`,
+      }
+    : {
+        cMapUrl: "./vendor/pdfjs/cmaps/",
+        cMapPacked: true,
+      };
+}
+
 function warmPdfWorkerOnce() {
-  if (_pdfWorkerWarmed) return;
-  _pdfWorkerWarmed = true;
-  // Pre-warm worker + core Chinese CMap tables into sw.js cache during idle so Chinese PDFs paint immediately
+  if (_pdfCmapsWarmed) return;
+  _pdfCmapsWarmed = true;
+  // Pre-warm core Chinese CMap tables from Mainland China npmmirror CDN into sw.js cache (ZERO overseas traffic!)
   [
-    "./vendor/pdfjs/pdf.worker.min.js?v=9",
-    "./vendor/pdfjs/cmaps/Adobe-GB1-UCS2.bcmap",
-    "./vendor/pdfjs/cmaps/UniGB-UTF16-H.bcmap",
-    "./vendor/pdfjs/cmaps/UniGB-UCS2-H.bcmap",
+    `${PDFJS_NPM_BASE}/cmaps/Adobe-GB1-UCS2.bcmap`,
+    `${PDFJS_NPM_BASE}/cmaps/UniGB-UTF16-H.bcmap`,
+    `${PDFJS_NPM_BASE}/cmaps/UniGB-UCS2-H.bcmap`,
   ].forEach((u) => fetch(u, { priority: "low" }).catch(() => {}));
 }
 
 async function ensurePdfJs() {
   warmPdfWorkerOnce();
-  if (window.pdfjsLib) return window.pdfjsLib;
-  await loadScriptWithFallback([
-    "https://registry.npmmirror.com/pdfjs-dist/3.11.174/files/build/pdf.min.js",
-    "./vendor/pdfjs/pdf.min.js?v=9",
+  if (window.pdfjsLib && window.pdfjsLib.GlobalWorkerOptions.workerSrc) return window.pdfjsLib;
+  const [, workerUrl] = await Promise.all([
+    window.pdfjsLib
+      ? Promise.resolve()
+      : loadScriptWithFallback([
+          `${PDFJS_NPM_BASE}/build/pdf.min.js`,
+          "./vendor/pdfjs/pdf.min.js?v=9",
+        ]),
+    ensurePdfWorkerUrl(),
   ]);
   if (window.pdfjsLib) {
-    window.pdfjsLib.GlobalWorkerOptions.workerSrc = "./vendor/pdfjs/pdf.worker.min.js?v=9";
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl || "./vendor/pdfjs/pdf.worker.min.js?v=9";
   }
   return window.pdfjsLib;
 }
@@ -745,9 +794,10 @@ function cachePdfDoc(key, entry) {
   }
 }
 
-async function fetchStreamWithProgress(url, onProgress) {
-  const resp = await fetch(url);
+async function fetchStreamWithProgress(url, onProgress, signal = null, onHeaders = null) {
+  const resp = await fetch(url, signal ? { signal } : undefined);
   if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+  if (onHeaders) onHeaders();
   const total = Number(resp.headers.get("content-length") || "0");
   if (!onProgress || !resp.body || !total) {
     const buf = await resp.arrayBuffer();
@@ -774,6 +824,81 @@ async function fetchStreamWithProgress(url, onProgress) {
   return merged.buffer;
 }
 
+// Staggered Hedged Fetch: fires #1 CDN immediately; if TTFB stalls >1.5s on a congested domestic carrier,
+// automatically hedges #2 CDN in parallel, takes whichever finishes first, and aborts the slower stream!
+function fetchHedgedPair(urlA, urlB, onProgress) {
+  return new Promise((resolve, reject) => {
+    const ctrlA = new AbortController();
+    const ctrlB = new AbortController();
+    let settled = false;
+    let headersReceived = false;
+    let progressOwner = null;
+    let startedB = false;
+    let failedCount = 0;
+    let hedgeTimer = null;
+
+    const finishOk = (buf, winner) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(hedgeTimer);
+      try { (winner === "A" ? ctrlB : ctrlA).abort(); } catch {}
+      resolve(buf);
+    };
+
+    const handleFail = (tag) => {
+      failedCount++;
+      if (tag === "A" && !startedB && !settled) {
+        clearTimeout(hedgeTimer);
+        startB();
+        return;
+      }
+      if ((startedB && failedCount >= 2) || (!startedB && failedCount >= 1 && !urlB)) {
+        if (!settled) {
+          settled = true;
+          clearTimeout(hedgeTimer);
+          reject(new Error("Hedged pair failed"));
+        }
+      }
+    };
+
+    const makeProg = (tag) => (pct) => {
+      if (settled) return;
+      if (!progressOwner) progressOwner = tag;
+      if (progressOwner === tag && onProgress) onProgress(pct);
+    };
+
+    const startB = () => {
+      if (startedB || settled || !urlB) return;
+      startedB = true;
+      fetchStreamWithProgress(urlB, makeProg("B"), ctrlB.signal, () => {
+        if (!progressOwner) progressOwner = "B";
+      })
+        .then((buf) => {
+          if (buf && buf.byteLength > 0) finishOk(buf, "B");
+          else handleFail("B");
+        })
+        .catch(() => handleFail("B"));
+    };
+
+    if (urlB) {
+      hedgeTimer = setTimeout(() => {
+        if (!settled && !headersReceived) startB();
+      }, 1500);
+    }
+
+    fetchStreamWithProgress(urlA, makeProg("A"), ctrlA.signal, () => {
+      headersReceived = true;
+      clearTimeout(hedgeTimer);
+      if (!progressOwner) progressOwner = "A";
+    })
+      .then((buf) => {
+        if (buf && buf.byteLength > 0) finishOk(buf, "A");
+        else handleFail("A");
+      })
+      .catch(() => handleFail("A"));
+  });
+}
+
 function fetchBufferSmart(item, onProgress = null, preferEdgeFirst = false) {
   const key = item && item.p;
   if (key && _fileBufCache.has(key)) {
@@ -789,6 +914,19 @@ function fetchBufferSmart(item, onProgress = null, preferEdgeFirst = false) {
     : getPreviewCandidates(item);
 
   const prom = (async () => {
+    if (cands.length >= 2) {
+      try {
+        const buf = await fetchHedgedPair(cands[0], cands[1], onProgress);
+        if (buf && buf.byteLength > 0) return buf;
+      } catch {}
+      for (const cand of cands.slice(2)) {
+        try {
+          const buf = await fetchStreamWithProgress(cand, onProgress);
+          if (buf && buf.byteLength > 0) return buf;
+        } catch {}
+      }
+      return null;
+    }
     for (const cand of cands) {
       try {
         const buf = await fetchStreamWithProgress(cand, onProgress);
@@ -798,7 +936,7 @@ function fetchBufferSmart(item, onProgress = null, preferEdgeFirst = false) {
     return null;
   })();
 
-  if (key && (!item.s || item.s <= 4.5)) {
+  if (key && (!item.s || item.s <= 6.5)) {
     _fileBufCache.set(key, prom);
     while (_fileBufCache.size > FILE_BUF_CACHE_MAX) {
       const oldest = _fileBufCache.keys().next().value;
@@ -819,10 +957,10 @@ function prefetchPreview(item) {
     fetchBufferSmart(item, null, true).catch(() => {});
   } else if (item.k === "pdf") {
     ensurePdfJs().catch(() => {});
-    if (!item.s || item.s <= 2.5) {
+    if (!item.s || item.s <= 6.0) {
       fetchBufferSmart(item, null, false).catch(() => {});
     } else {
-      fetch(getFastEdgeUrl(item), { headers: { Range: "bytes=0-262143" }, priority: "low" }).catch(() => {});
+      fetch(getFastEdgeUrl(item), { headers: { Range: "bytes=0-524287" }, priority: "low" }).catch(() => {});
     }
   } else if (item.k === "doc" && lower.endsWith(".docx")) {
     ensureDocxPreview().catch(() => {});
@@ -919,7 +1057,7 @@ let galleryState = {
 // ================= Initialization =================
 async function loadLocalContributors() {
   try {
-    const r = await fetch("./data/contributors.json?v=34");
+    const r = await fetch("./data/contributors.json?v=47");
     if (r.ok) {
       const data = await r.json();
       if (Array.isArray(data.contributors)) {
@@ -1165,7 +1303,7 @@ function mergeSemesterCourses(courses) {
 function ensureSemesterShard(semCode) {
   if (!semCode || FULL_CATALOG_READY || LOADED_SEMS.has(semCode)) return Promise.resolve(true);
   if (SEM_PROMISES.has(semCode)) return SEM_PROMISES.get(semCode);
-  const prom = fetchJsonRetry(`./data/sem/${encodeURIComponent(semCode)}.json?v=46`, 3).then((shard) => {
+  const prom = fetchJsonRetry(`./data/sem/${encodeURIComponent(semCode)}.json?v=47`, 3).then((shard) => {
     if (shard && Array.isArray(shard.courses)) {
       if (shard.rev) CATALOG.rev = shard.rev;
       mergeSemesterCourses(shard.courses);
@@ -1182,20 +1320,11 @@ function ensureSemesterShard(semCode) {
   return prom;
 }
 
-async function init() {
-  // Step 1: Instant 0ms boot from embedded 2.2KB core manifest — ZERO blank screen!
-  hydrateCoreCatalog();
-  bindGlobalEvents();
-  updateYearPickerUI();
-  renderSidebar();
-  handleHashRoute();
-  registerServiceWorker();
-
-  // Step 2: Load full catalog (with weak-network retry) + contributors silently after first paint
-  Promise.all([
-    fetchJsonRetry("./data/catalog.json?v=46", 3),
-    loadLocalContributors(),
-  ]).then(([fullCat]) => {
+let _fullCatalogPromise = null;
+function ensureFullCatalogLoaded() {
+  if (FULL_CATALOG_READY) return Promise.resolve(true);
+  if (_fullCatalogPromise) return _fullCatalogPromise;
+  _fullCatalogPromise = fetchJsonRetry("./data/catalog.json?v=47", 3).then((fullCat) => {
     if (fullCat) {
       mergeFullCatalog(fullCat);
       CATALOG.semesters.forEach((s) => LOADED_SEMS.add(s.id.split("-")[0]));
@@ -1209,20 +1338,52 @@ async function init() {
       if (c && document.getElementById("courseContentArea")) renderCourseContent(c);
     } else if (state.mode === "large") {
       renderLargeFiles();
-    } else if (state.mode === "contribute") {
-      renderContribute();
+    } else if (state.mode === "competition") {
+      handleHashRoute();
     }
     const q = document.getElementById("globalSearch")?.value || "";
     if (q.trim()) handleGlobalSearch(q);
+    return true;
+  });
+  return _fullCatalogPromise;
+}
+
+async function init() {
+  // Step 1: Instant 0ms boot from embedded 2.2KB core manifest — ZERO blank screen!
+  hydrateCoreCatalog();
+  bindGlobalEvents();
+  updateYearPickerUI();
+  renderSidebar();
+  handleHashRoute();
+  registerServiceWorker();
+
+  // Step 2: Load tiny local contributors.json immediately (zero 511KB catalog contention on first PDF open!)
+  loadLocalContributors().then(() => {
+    indexContributorFiles();
+    renderSidebar();
+    if (state.mode === "contribute") {
+      renderContribute();
+    } else if (state.mode === "course" && state.activeFolder === "笔记") {
+      const c = findCourseForRoute(state.activeCourseId);
+      if (c && document.getElementById("courseContentArea")) renderCourseContent(c);
+    }
   });
 
-  // Step 3: Background CDN node latency racer + live contributors + PDF.js warm-up
-  const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 600));
+  // Step 3: Warm Mainland China npmmirror PDF.js + carrier CDN latency racer right after paint!
+  const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 500));
   idle(() => {
     raceCdnNodes();
-    refreshLiveContributorsInBackground();
     ensurePdfJs().catch(() => {});
+    refreshLiveContributorsInBackground();
   });
+
+  // Step 4: Defer full 511KB catalog.json so mobile bandwidth goes 100% to clicked courses & PDFs first
+  setTimeout(() => {
+    const vm = document.getElementById("viewerModal");
+    if (!vm || vm.classList.contains("hidden")) {
+      ensureFullCatalogLoaded();
+    }
+  }, 3800);
 }
 
 const LOCAL_AVATARS = {
@@ -1230,6 +1391,7 @@ const LOCAL_AVATARS = {
   "wweiyi2004": "./assets/avatars/wweiyi2004.jpg",
   "khg6djmzk6-png": "./assets/avatars/khg6djmzk6-png.jpg",
   "Hetu-108": "./assets/avatars/Hetu-108.jpg",
+  "dandelion096": "./assets/avatars/dandelion096.jpg",
 };
 
 function resolveAvatarUrl(avatar, id) {
@@ -1367,6 +1529,7 @@ function handleHashRoute() {
       updateTopNavActive();
       renderSidebar();
       renderCompetition(comp);
+      ensureFullCatalogLoaded();
       window.scrollTo({ top: 0, behavior: "instant" });
       return;
     }
@@ -1386,6 +1549,7 @@ function handleHashRoute() {
     updateTopNavActive();
     renderSidebar();
     renderLargeFiles();
+    ensureFullCatalogLoaded();
     window.scrollTo({ top: 0, behavior: "instant" });
     return;
   }
@@ -2530,6 +2694,7 @@ function handleGlobalSearch(q) {
     dd.classList.add("hidden");
     return;
   }
+  if (!FULL_CATALOG_READY) ensureFullCatalogLoaded();
 
   const tokens = kw.split(/\s+/).filter(Boolean);
   const matchAll = (text) => tokens.every((t) => text.includes(t));
@@ -3129,9 +3294,10 @@ async function loadPdfDocument(item) {
   }
 
   let loadedDoc = null;
+  const cmapOpts = getPdfCmapOpts();
 
-  // Hybrid Fast Path: PDFs <= 2.5 MB fetch in 1 single HTTP 200 stream (cached in ESA Edge & sw.js!)
-  const useSingleShot = !item.s || item.s <= 2.5;
+  // Hybrid Fast Path: PDFs <= 6.0 MB fetch in 1 single hedged HTTP 200 stream (cached whole in ESA Edge & phone sw.js!)
+  const useSingleShot = !item.s || item.s <= 6.0;
   if (useSingleShot) {
     try {
       const buf = await fetchBufferSmart(
@@ -3147,15 +3313,15 @@ async function loadPdfDocument(item) {
       if (buf && buf.byteLength > 0) {
         const loadingTask = pdfjsLib.getDocument({
           data: new Uint8Array(buf.slice(0)),
-          cMapUrl: "./vendor/pdfjs/cmaps/",
-          cMapPacked: true,
+          ...cmapOpts,
         });
         loadedDoc = await loadingTask.promise;
       }
     } catch {}
   }
 
-  // Range Streaming Path: for large PDFs (> 2.5 MB), use 256 KB Range chunks (4x less data before Page 1!)
+  // Pure On-Demand Range Path: for large PDFs (> 6 MB), fetch ONLY EOF xref + Page 1 in 512 KB slices
+  // (disableStream: true & disableAutoFetch: true stop 4G congestion from downloading Pages 2..80 before Page 1!)
   if (!loadedDoc) {
     const candidates = getPreviewCandidates(item);
     for (const candUrl of candidates) {
@@ -3163,13 +3329,10 @@ async function loadPdfDocument(item) {
       try {
         const loadingTask = pdfjsLib.getDocument({
           url: candUrl,
-          cMapUrl: "./vendor/pdfjs/cmaps/",
-          cMapPacked: true,
-          rangeChunkSize: 262144,
-          // Keep Page 1 fast via 256KB Range chunks; for 2.5–15 MB lecture PDFs stream remaining pages
-          // in the background so scrolling Pages 2..N never pauses on new network round-trips!
-          disableAutoFetch: Boolean(item.s && item.s > 15),
-          disableStream: false,
+          ...cmapOpts,
+          rangeChunkSize: 524288,
+          disableAutoFetch: true,
+          disableStream: true,
         });
         loadingTask.onProgress = (prog) => {
           if (loadToken !== pdfState.renderToken) return;
@@ -3266,7 +3429,8 @@ async function renderPdfView(targetPage = pdfState.page) {
       if (token !== pdfState.renderToken || pdfState.doc !== doc) return;
     }
 
-    // Generous 1400px preload margin so fast scrolling stays buttery smooth without blanks!
+    // Mobile-tuned preload margin so Range-streamed PDFs don't fetch distant pages before Page 1 finishes!
+    const preloadMargin = window.innerWidth <= 960 ? "850px 0px" : "1400px 0px";
     pdfState.observer = new IntersectionObserver(
       (entries) => {
         if (token !== pdfState.renderToken || pdfState.doc !== doc) return;
@@ -3280,13 +3444,13 @@ async function renderPdfView(targetPage = pdfState.page) {
         });
         if (added) pumpPdfRenderQueue(doc, token);
       },
-      { root: body, rootMargin: "1400px 0px", threshold: 0.01 }
+      { root: body, rootMargin: preloadMargin, threshold: 0.01 }
     );
     pdfState.slots.forEach((slot) => pdfState.observer.observe(slot));
 
-    // Pre-render 2 pages ahead & 1 behind concurrently right after first page paints
+    // Pre-render next page immediately right after first page paints
     if (clampedPage + 1 <= doc.numPages) pdfState.wantedPages.add(clampedPage + 1);
-    if (clampedPage + 2 <= doc.numPages) pdfState.wantedPages.add(clampedPage + 2);
+    if (window.innerWidth > 960 && clampedPage + 2 <= doc.numPages) pdfState.wantedPages.add(clampedPage + 2);
     if (clampedPage > 1) pdfState.wantedPages.add(clampedPage - 1);
     pumpPdfRenderQueue(doc, token);
   } else {
@@ -3309,7 +3473,7 @@ async function renderPdfView(targetPage = pdfState.page) {
 async function pumpPdfRenderQueue(doc, token) {
   if (pdfState.pumping) return;
   pdfState.pumping = true;
-  const maxConcurrent = 2;
+  const maxConcurrent = window.innerWidth <= 960 && doc.numPages > 12 ? 1 : 2;
   const pickNext = () => {
     let bestPage = null;
     let bestDist = Infinity;
@@ -3572,6 +3736,7 @@ function closeViewer() {
   document.getElementById("viewerBody").innerHTML = "";
   document.body.classList.remove("modal-open");
   document.body.style.overflow = "";
+  if (!FULL_CATALOG_READY) setTimeout(() => ensureFullCatalogLoaded(), 400);
 }
 
 // ================= Controls & Events =================

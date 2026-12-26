@@ -5,10 +5,10 @@
 // - Cache-First LRU (max 25 files, <=12MB each) for immutable pinned-SHA course files (PDF/DOCX/Images/MD)
 // - Passes HTTP Range (206), dl=1 downloads, probes, Office Online & Giscus straight through
 
-const SHELL_CACHE = "whu-eis-shell-v46";
-const FILES_CACHE = "whu-eis-files-v36";
-const MAX_CACHED_FILES = 35;
-const MAX_FILE_BYTES = 12 * 1024 * 1024;
+const SHELL_CACHE = "whu-eis-shell-v47";
+const FILES_CACHE = "whu-eis-files-v47";
+const MAX_CACHED_FILES = 50;
+const MAX_FILE_BYTES = 25 * 1024 * 1024;
 
 self.addEventListener("install", () => {
   self.skipWaiting();
@@ -37,7 +37,7 @@ function isPinnedCourseFile(url) {
     return true;
   }
   if (
-    /^(cdn|fastly|gcore)\.jsdelivr\.net$/i.test(url.hostname) &&
+    /^(cdn|fastly|gcore|testingcf)\.jsdelivr\.net$/i.test(url.hostname) &&
     /^\/gh\/wensikai439\/whu-eis-open-source@[0-9a-f]{7,40}\//i.test(url.pathname)
   ) {
     return true;
@@ -46,6 +46,14 @@ function isPinnedCourseFile(url) {
 }
 
 function isVersionedShellAsset(url) {
+  if (
+    url.origin === "https://registry.npmmirror.com" &&
+    (url.pathname.startsWith("/pdfjs-dist/") ||
+      url.pathname.startsWith("/jszip/") ||
+      url.pathname.startsWith("/docx-preview/"))
+  ) {
+    return true;
+  }
   if (url.origin !== self.location.origin) return false;
   const p = url.pathname;
   if (p.includes("/vendor/") || p.includes("/assets/")) return true;
@@ -116,15 +124,15 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // 2. Versioned static assets: Cache-First (<5ms repeat visit!)
+  // 2. Versioned static assets (including Mainland China npmmirror PDF.js/CMaps/docx): Cache-First (<5ms repeat visit!)
   if (isVersionedShellAsset(url)) {
     event.respondWith(
       caches.open(SHELL_CACHE).then(async (cache) => {
-        const cached = await cache.match(req);
+        const cached = await cache.match(req.url);
         if (cached) return cached;
         const res = await fetch(req);
-        if (res && res.ok && res.status === 200) {
-          cache.put(req, res.clone()).catch(() => {});
+        if (res && res.ok && res.status === 200 && (res.type === "basic" || res.type === "cors")) {
+          cache.put(req.url, res.clone()).catch(() => {});
         }
         return res;
       })

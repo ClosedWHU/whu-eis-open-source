@@ -218,7 +218,7 @@ async function handlePathProxy(request, url, ctx) {
     canUseEdgeCache &&
     (upstreamRes.status === 200 || upstreamRes.status === 206) &&
     contentLen > 0 &&
-    contentLen <= (rangeHeader ? 2 * 1024 * 1024 : 8 * 1024 * 1024);
+    contentLen <= (rangeHeader ? 2 * 1024 * 1024 : 20 * 1024 * 1024);
 
   if (shouldCache) {
     // Store 206 chunks wrapped as status 200 (with X-Esa-Orig-Status: 206) so ESA Cache accepts Range slices!
