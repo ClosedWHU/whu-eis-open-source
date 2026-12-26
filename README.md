@@ -132,7 +132,8 @@
         <a href="./02-%E5%A4%A7%E4%B8%80%E4%B8%8B/%E9%A9%AC%E5%8E%9F/">马原</a> ·
         <a href="./02-%E5%A4%A7%E4%B8%80%E4%B8%8B/%E5%8F%B2%E7%BA%B2/">史纲</a> ·
         <a href="./02-%E5%A4%A7%E4%B8%80%E4%B8%8B/%E5%A4%A7%E5%AD%A6%E8%8B%B1%E8%AF%AD2/">大学英语2</a> ·
-        <a href="./02-%E5%A4%A7%E4%B8%80%E4%B8%8B/%E5%BF%83%E7%90%86%E5%81%A5%E5%BA%B7/">心理健康</a>
+        <a href="./02-%E5%A4%A7%E4%B8%80%E4%B8%8B/%E5%BF%83%E7%90%86%E5%81%A5%E5%BA%B7/">心理健康</a> ·
+        <a href="./02-%E5%A4%A7%E4%B8%80%E4%B8%8B/%E8%87%AA%E7%84%B6%E7%A7%91%E5%AD%A6%E7%BB%8F%E5%85%B8%E5%AF%BC%E5%BC%95/">自然科学经典导引</a>
       </td>
       <td align="center" valign="middle">—</td>
     </tr>
@@ -220,7 +221,9 @@
         <a href="./06-%E5%A4%A7%E4%B8%89%E4%B8%8B/%E6%BF%80%E5%85%89%E4%B8%8E%E5%85%89%E7%94%B5%E5%AD%90%E9%80%89%E4%BF%AE/">激光与光电子选修</a> ·
         <a href="./06-%E5%A4%A7%E4%B8%89%E4%B8%8B/%E5%9B%BE%E5%83%8F%E5%A4%84%E7%90%86%E4%B8%8E%E6%9C%BA%E5%99%A8%E8%A7%86%E8%A7%89/">图像处理与机器视觉</a> ·
         <a href="./06-%E5%A4%A7%E4%B8%89%E4%B8%8B/%E5%A4%9A%E6%A0%B8%E5%B9%B6%E8%A1%8C%E7%BC%96%E7%A8%8B/">多核并行编程</a> ·
-        <a href="./06-%E5%A4%A7%E4%B8%89%E4%B8%8B/%E7%94%B5%E5%AD%90%E4%B8%8E%E9%80%9A%E4%BF%A1%E4%B8%93%E4%B8%9A%E5%AE%9E%E8%B7%B5/">电子与通信专业实践</a>
+        <a href="./06-%E5%A4%A7%E4%B8%89%E4%B8%8B/%E7%94%B5%E5%AD%90%E4%B8%8E%E9%80%9A%E4%BF%A1%E4%B8%93%E4%B8%9A%E5%AE%9E%E8%B7%B5/">电子与通信专业实践</a> ·
+        <a href="./06-%E5%A4%A7%E4%B8%89%E4%B8%8B/%E4%BA%BA%E5%B7%A5%E6%99%BA%E8%83%BD%E7%A0%94%E7%A9%B6%E5%AE%9E%E8%B7%B5/">人工智能研究实践</a> ·
+        <a href="./06-%E5%A4%A7%E4%B8%89%E4%B8%8B/%E8%BD%AF%E4%BB%B6%E6%9E%84%E9%80%A0%E5%9F%BA%E7%A1%80/">软件构造基础</a>
       </td>
       <td align="center" valign="middle">—</td>
       <td align="center" valign="middle">—</td>
