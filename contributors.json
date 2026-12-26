@@ -1232,7 +1232,7 @@
       "id": "Hetu-108",
       "name": "麻花",
       "grade": "2024级",
-      "avatar": "https://github.com/Hetu-108.png?size=160",
+      "avatar": "./assets/avatars/Hetu-108.jpg",
       "github": "https://github.com/Hetu-108",
       "notes": [
         {
@@ -1272,6 +1272,14 @@
           ]
         }
       ]
+    },
+    {
+      "id": "dandelion096",
+      "name": "dandelion096",
+      "grade": "2025级",
+      "avatar": "./assets/avatars/dandelion096.jpg",
+      "github": "https://github.com/dandelion096",
+      "notes": []
     }
   ]
 }

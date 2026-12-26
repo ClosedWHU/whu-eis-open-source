@@ -72,6 +72,13 @@
         <sub><b>麻花</b></sub>
       </a>
     </td>
+    <td align="center" width="120">
+      <a href="https://github.com/dandelion096">
+        <img src="./assets/avatars/dandelion096.jpg" width="60" height="60" alt="dandelion096" /><br />
+        <sub><b>dandelion096</b></sub>
+      </a><br />
+      <sub>2025级 · 竞赛分级校对</sub>
+    </td>
   </tr>
 </table>
 
