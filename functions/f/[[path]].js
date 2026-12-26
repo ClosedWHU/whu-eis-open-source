@@ -66,6 +66,17 @@ function sanitizeAsciiFallback(name) {
   return (ascii || "whu-eis-file") + (ext || "");
 }
 
+const SANDBOX_STORAGE_SHIM = `<script>(function(){try{window.localStorage.getItem('__eis_t')}catch(e){function mk(){var m=Object.create(null);return{getItem:function(k){return Object.prototype.hasOwnProperty.call(m,k)?m[k]:null},setItem:function(k,v){m[String(k)]=String(v)},removeItem:function(k){delete m[String(k)]},clear:function(){m=Object.create(null)},key:function(i){return Object.keys(m)[i]||null},get length(){return Object.keys(m).length}}}try{Object.defineProperty(window,'localStorage',{value:mk(),configurable:true})}catch(_){}try{Object.defineProperty(window,'sessionStorage',{value:mk(),configurable:true})}catch(_){}}})();</script>`;
+
+function injectSandboxStorageShim(html) {
+  const m = /<head\b[^>]*>/i.exec(html);
+  if (m) {
+    const pos = m.index + m[0].length;
+    return html.slice(0, pos) + SANDBOX_STORAGE_SHIM + html.slice(pos);
+  }
+  return SANDBOX_STORAGE_SHIM + html;
+}
+
 export async function onRequest(context) {
   const { request } = context;
 
@@ -198,7 +209,15 @@ export async function onRequest(context) {
     outHeaders.set("Content-Disposition", `inline; filename="${asciiFallback}"; filename*=UTF-8''${utf8Encoded}`);
   }
 
-  const response = new Response(request.method === "HEAD" ? null : upstreamRes.body, {
+  let outBody = request.method === "HEAD" ? null : upstreamRes.body;
+  if (renderHtml && request.method === "GET" && upstreamRes.status === 200) {
+    const rawText = await upstreamRes.text();
+    outBody = injectSandboxStorageShim(rawText);
+    outHeaders.delete("Content-Length");
+    outHeaders.delete("ETag");
+  }
+
+  const response = new Response(outBody, {
     status: upstreamRes.status,
     headers: outHeaders,
   });

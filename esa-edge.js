@@ -110,6 +110,17 @@ function esaCachePut(httpKey, resp, ctx) {
   } catch {}
 }
 
+const SANDBOX_STORAGE_SHIM = `<script>(function(){try{window.localStorage.getItem('__eis_t')}catch(e){function mk(){var m=Object.create(null);return{getItem:function(k){return Object.prototype.hasOwnProperty.call(m,k)?m[k]:null},setItem:function(k,v){m[String(k)]=String(v)},removeItem:function(k){delete m[String(k)]},clear:function(){m=Object.create(null)},key:function(i){return Object.keys(m)[i]||null},get length(){return Object.keys(m).length}}}try{Object.defineProperty(window,'localStorage',{value:mk(),configurable:true})}catch(_){}try{Object.defineProperty(window,'sessionStorage',{value:mk(),configurable:true})}catch(_){}}})();</script>`;
+
+function injectSandboxStorageShim(html) {
+  const m = /<head\b[^>]*>/i.exec(html);
+  if (m) {
+    const pos = m.index + m[0].length;
+    return html.slice(0, pos) + SANDBOX_STORAGE_SHIM + html.slice(pos);
+  }
+  return SANDBOX_STORAGE_SHIM + html;
+}
+
 async function handlePathProxy(request, url, ctx) {
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders() });
   if (request.method !== "GET" && request.method !== "HEAD") {
@@ -211,6 +222,20 @@ async function handlePathProxy(request, url, ctx) {
     const asciiFallback = sanitizeAsciiFallback(fileName);
     const utf8Encoded = encodeURIComponent(fileName).replace(/['()]/g, escape).replace(/\*/g, "%2A");
     outHeaders.set("Content-Disposition", `inline; filename="${asciiFallback}"; filename*=UTF-8''${utf8Encoded}`);
+  }
+
+  if (renderHtml && request.method === "GET" && upstreamRes.status === 200) {
+    const rawText = await upstreamRes.text();
+    const safeText = injectSandboxStorageShim(rawText);
+    outHeaders.delete("Content-Length");
+    outHeaders.delete("ETag");
+    const resp = new Response(safeText, { status: 200, headers: outHeaders });
+    if (canUseEdgeCache) {
+      const cacheHeaders = new Headers(outHeaders);
+      cacheHeaders.set("Cache-Control", "public, max-age=2592000");
+      esaCachePut(httpCacheKey, new Response(safeText, { status: 200, headers: cacheHeaders }), ctx);
+    }
+    return resp;
   }
 
   const contentLen = Number(upstreamRes.headers.get("Content-Length") || "0");

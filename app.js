@@ -1059,7 +1059,7 @@ let galleryState = {
 // ================= Initialization =================
 async function loadLocalContributors() {
   try {
-    const r = await fetch("./data/contributors.json?v=49");
+    const r = await fetch("./data/contributors.json?v=50");
     if (r.ok) {
       const data = await r.json();
       if (Array.isArray(data.contributors)) {
@@ -1305,7 +1305,7 @@ function mergeSemesterCourses(courses) {
 function ensureSemesterShard(semCode) {
   if (!semCode || FULL_CATALOG_READY || LOADED_SEMS.has(semCode)) return Promise.resolve(true);
   if (SEM_PROMISES.has(semCode)) return SEM_PROMISES.get(semCode);
-  const prom = fetchJsonRetry(`./data/sem/${encodeURIComponent(semCode)}.json?v=49`, 3).then((shard) => {
+  const prom = fetchJsonRetry(`./data/sem/${encodeURIComponent(semCode)}.json?v=50`, 3).then((shard) => {
     if (shard && Array.isArray(shard.courses)) {
       if (shard.rev) CATALOG.rev = shard.rev;
       mergeSemesterCourses(shard.courses);
@@ -1326,7 +1326,7 @@ let _fullCatalogPromise = null;
 function ensureFullCatalogLoaded() {
   if (FULL_CATALOG_READY) return Promise.resolve(true);
   if (_fullCatalogPromise) return _fullCatalogPromise;
-  _fullCatalogPromise = fetchJsonRetry("./data/catalog.json?v=49", 3).then((fullCat) => {
+  _fullCatalogPromise = fetchJsonRetry("./data/catalog.json?v=50", 3).then((fullCat) => {
     if (fullCat) {
       mergeFullCatalog(fullCat);
       CATALOG.semesters.forEach((s) => LOADED_SEMS.add(s.id.split("-")[0]));
@@ -2943,8 +2943,20 @@ function renderMarkdownToHtml(md) {
 }
 
 function enhanceHtmlForPreview(rawHtml) {
-  // Guard clicks on author's local relative .pdf/.docx links so they never open broken SPA tabs or 404!
+  // 1. Safe in-memory localStorage/sessionStorage polyfill injected BEFORE any <script> so interactive HTML apps
+  //    work cleanly inside our XSS-isolated sandboxed iframe (which omits allow-same-origin by design).
   const endScript = "</scr" + "ipt>";
+  const storageShim =
+    `<script>(function(){try{window.localStorage.getItem('__eis_t')}catch(e){` +
+    `function mk(){var m=Object.create(null);return{getItem:function(k){return Object.prototype.hasOwnProperty.call(m,k)?m[k]:null},` +
+    `setItem:function(k,v){m[String(k)]=String(v)},removeItem:function(k){delete m[String(k)]},` +
+    `clear:function(){m=Object.create(null)},key:function(i){return Object.keys(m)[i]||null},` +
+    `get length(){return Object.keys(m).length}}}` +
+    `try{Object.defineProperty(window,'localStorage',{value:mk(),configurable:true})}catch(_){}` +
+    `try{Object.defineProperty(window,'sessionStorage',{value:mk(),configurable:true})}catch(_){}` +
+    `}})();${endScript}`;
+
+  // 2. Guard clicks on author's local relative .pdf/.docx links so they never open broken SPA tabs or 404!
   const guardScript =
     `<script>(function(){` +
     `function isLocalDocHref(h){h=(h||'').trim();return !!h&&h.charAt(0)!=='#'&&!/^(https?:|mailto:|tel:|javascript:|data:|blob:)/i.test(h);}` +
@@ -2963,11 +2975,20 @@ function enhanceHtmlForPreview(rawHtml) {
     `window.__eisTipT=setTimeout(function(){t.style.display='none';},3500);` +
     `},true);})();${endScript}`;
 
-  const lastBody = rawHtml.toLowerCase().lastIndexOf("</body>");
-  if (lastBody !== -1) {
-    return rawHtml.slice(0, lastBody) + guardScript + rawHtml.slice(lastBody);
+  let html = rawHtml;
+  const headMatch = /<head\b[^>]*>/i.exec(html);
+  if (headMatch) {
+    const pos = headMatch.index + headMatch[0].length;
+    html = html.slice(0, pos) + storageShim + html.slice(pos);
+  } else {
+    html = storageShim + html;
   }
-  return rawHtml + guardScript;
+
+  const lastBody = html.toLowerCase().lastIndexOf("</body>");
+  if (lastBody !== -1) {
+    return html.slice(0, lastBody) + guardScript + html.slice(lastBody);
+  }
+  return html + guardScript;
 }
 
 function renderOfficeEmbed(item, body, altBtn) {
@@ -3299,8 +3320,11 @@ async function loadPdfDocument(item) {
   let loadedDoc = null;
   const cmapOpts = getPdfCmapOpts();
 
-  // Hybrid Fast Path: PDFs <= 6.0 MB fetch in 1 single hedged HTTP 200 stream (cached whole in ESA Edge & phone sw.js!)
-  const useSingleShot = !item.s || item.s <= 6.0;
+  // Hybrid Fast Path: on mobile only download tiny PDFs (<= 1.5 MB) whole; everything larger streams
+  // only EOF xref + Page 1 via pure 256 KB Range chunks so domestic 4G/5G never waits 15s for a 5 MB file!
+  const isMobileView = window.innerWidth <= 960;
+  const singleShotLimit = isMobileView ? 1.5 : 3.0;
+  const useSingleShot = !item.s || item.s <= singleShotLimit;
   if (useSingleShot) {
     try {
       const buf = await fetchBufferSmart(
@@ -3323,10 +3347,11 @@ async function loadPdfDocument(item) {
     } catch {}
   }
 
-  // Pure On-Demand Range Path: for large PDFs (> 6 MB), fetch ONLY EOF xref + Page 1 in 512 KB slices
+  // Pure On-Demand Range Path: fetch ONLY EOF xref + Page 1 in 256 KB (mobile) / 512 KB (desktop) slices
   // with a 5.5s stall watchdog so if one edge node hiccups we switch to the backup edge immediately!
   if (!loadedDoc) {
     const candidates = getPreviewCandidates(item);
+    const chunkSize = isMobileView ? 262144 : 524288;
     for (let idx = 0; idx < candidates.length; idx++) {
       const candUrl = candidates[idx];
       if (loadToken !== pdfState.renderToken) return;
@@ -3336,7 +3361,7 @@ async function loadPdfDocument(item) {
         loadingTask = pdfjsLib.getDocument({
           url: candUrl,
           ...cmapOpts,
-          rangeChunkSize: 524288,
+          rangeChunkSize: chunkSize,
           disableAutoFetch: true,
           disableStream: true,
         });
