@@ -677,7 +677,13 @@ let _pdfWorkerWarmed = false;
 function warmPdfWorkerOnce() {
   if (_pdfWorkerWarmed) return;
   _pdfWorkerWarmed = true;
-  fetch("./vendor/pdfjs/pdf.worker.min.js?v=9", { priority: "low" }).catch(() => {});
+  // Pre-warm worker + core Chinese CMap tables into sw.js cache during idle so Chinese PDFs paint immediately
+  [
+    "./vendor/pdfjs/pdf.worker.min.js?v=9",
+    "./vendor/pdfjs/cmaps/Adobe-GB1-UCS2.bcmap",
+    "./vendor/pdfjs/cmaps/UniGB-UTF16-H.bcmap",
+    "./vendor/pdfjs/cmaps/UniGB-UCS2-H.bcmap",
+  ].forEach((u) => fetch(u, { priority: "low" }).catch(() => {}));
 }
 
 async function ensurePdfJs() {
@@ -717,11 +723,13 @@ let _officePreconnected = false;
 function preconnectOfficeOnce() {
   if (_officePreconnected) return;
   _officePreconnected = true;
-  const link = document.createElement("link");
-  link.rel = "preconnect";
-  link.href = "https://view.officeapps.live.com";
-  link.crossOrigin = "";
-  document.head.appendChild(link);
+  ["https://view.officeapps.live.com", "https://powerpoint.officeapps.live.com", "https://word-view.officeapps.live.com"].forEach((href) => {
+    const link = document.createElement("link");
+    link.rel = "preconnect";
+    link.href = href;
+    link.crossOrigin = "";
+    document.head.appendChild(link);
+  });
 }
 
 function cachePdfDoc(key, entry) {
@@ -1157,7 +1165,7 @@ function mergeSemesterCourses(courses) {
 function ensureSemesterShard(semCode) {
   if (!semCode || FULL_CATALOG_READY || LOADED_SEMS.has(semCode)) return Promise.resolve(true);
   if (SEM_PROMISES.has(semCode)) return SEM_PROMISES.get(semCode);
-  const prom = fetchJsonRetry(`./data/sem/${encodeURIComponent(semCode)}.json?v=44`, 3).then((shard) => {
+  const prom = fetchJsonRetry(`./data/sem/${encodeURIComponent(semCode)}.json?v=45`, 3).then((shard) => {
     if (shard && Array.isArray(shard.courses)) {
       if (shard.rev) CATALOG.rev = shard.rev;
       mergeSemesterCourses(shard.courses);
@@ -1185,7 +1193,7 @@ async function init() {
 
   // Step 2: Load full catalog (with weak-network retry) + contributors silently after first paint
   Promise.all([
-    fetchJsonRetry("./data/catalog.json?v=44", 3),
+    fetchJsonRetry("./data/catalog.json?v=45", 3),
     loadLocalContributors(),
   ]).then(([fullCat]) => {
     if (fullCat) {
@@ -2795,9 +2803,11 @@ function enhanceHtmlForPreview(rawHtml) {
 }
 
 function renderOfficeEmbed(item, body, altBtn) {
-  const edgeFileUrl = getEdgeFileUrl(item);
-  const officeSrc = `https://view.officeapps.live.com/op/embed.aspx?src=${encodeURIComponent(edgeFileUrl)}`;
-  const officeFullUrl = `https://view.officeapps.live.com/op/view.aspx?src=${encodeURIComponent(edgeFileUrl)}`;
+  // Microsoft Office Online runs on Azure right next to GitHub: passing raw.githubusercontent.com
+  // directly lets Microsoft fetch the PPT/DOC in ~15ms instead of detouring via Asia-Pacific edge proxies!
+  const directSrcUrl = item.r ? getEdgeFileUrl(item) : getRawDirectUrl(item);
+  const officeSrc = `https://view.officeapps.live.com/op/embed.aspx?src=${encodeURIComponent(directSrcUrl)}`;
+  const officeFullUrl = `https://view.officeapps.live.com/op/view.aspx?src=${encodeURIComponent(directSrcUrl)}`;
 
   if (altBtn) {
     altBtn.textContent = "新标签全屏";
@@ -3156,7 +3166,9 @@ async function loadPdfDocument(item) {
           cMapUrl: "./vendor/pdfjs/cmaps/",
           cMapPacked: true,
           rangeChunkSize: 262144,
-          disableAutoFetch: true,
+          // Keep Page 1 fast via 256KB Range chunks; for 2.5–15 MB lecture PDFs stream remaining pages
+          // in the background so scrolling Pages 2..N never pauses on new network round-trips!
+          disableAutoFetch: Boolean(item.s && item.s > 15),
           disableStream: false,
         });
         loadingTask.onProgress = (prog) => {
