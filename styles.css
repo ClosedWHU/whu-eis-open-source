@@ -546,7 +546,7 @@ button:active:not(:disabled),
 
 .contrib-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
   margin: 14px 0 16px;
 }
@@ -845,11 +845,12 @@ button:active:not(:disabled),
   align-items: center;
   justify-content: center;
   gap: 6px;
-  width: 108px;
-  min-width: 108px;
-  max-width: 108px;
+  width: 118px;
+  min-width: 118px;
+  max-width: 118px;
+  flex: 0 0 118px;
   box-sizing: border-box;
-  padding: 10px 8px;
+  padding: 10px 6px;
   background: #FFFFFF;
   border: 2px solid var(--border);
   border-radius: 18px;
@@ -888,7 +889,7 @@ button:active:not(:disabled),
 }
 
 .author-nick {
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 800;
   color: var(--ink-strong);
   width: 100%;
@@ -1968,6 +1969,12 @@ button:active:not(:disabled),
   scroll-margin-top: 92px;
 }
 
+html.modal-open,
+body.modal-open {
+  overflow: hidden !important;
+  overscroll-behavior: none;
+}
+
 body.modal-open .giscus-card,
 body.modal-open .giscus-card iframe {
   display: none !important;
@@ -2621,9 +2628,16 @@ body.modal-open .giscus-card iframe {
     gap: 12px;
   }
   .comp-grid,
-  .comp-score-grid {
+  .comp-score-grid,
+  .contrib-grid {
     grid-template-columns: 1fr;
     gap: 12px;
+  }
+  .comp-grid .mini-course-chip {
+    border-radius: 14px;
+    text-align: left;
+    line-height: 1.4;
+    padding: 8px 12px;
   }
   .friend-card {
     padding: 16px 14px;

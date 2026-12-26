@@ -5,7 +5,7 @@
 // - Cache-First LRU (max 25 files, <=12MB each) for immutable pinned-SHA course files (PDF/DOCX/Images/MD)
 // - Passes HTTP Range (206), dl=1 downloads, probes, Office Online & Giscus straight through
 
-const SHELL_CACHE = "whu-eis-shell-v50";
+const SHELL_CACHE = "whu-eis-shell-v51";
 const FILES_CACHE = "whu-eis-files-v47";
 const MAX_CACHED_FILES = 50;
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
@@ -120,7 +120,7 @@ self.addEventListener("fetch", (event) => {
   ) {
     if (url.searchParams.has("qa")) return;
     const shellKey = new URL("./index.html", self.registration.scope).href;
-    event.respondWith(networkFirstWithTimeout(req, SHELL_CACHE, shellKey, 1200));
+    event.respondWith(networkFirstWithTimeout(req, SHELL_CACHE, shellKey, 2400));
     return;
   }
 
