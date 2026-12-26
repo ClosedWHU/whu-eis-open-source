@@ -280,6 +280,11 @@ const COMPETITION_GROUPS = [
       { id: "nuedc-analog", name: "全国大学生电子设计竞赛-模拟电子系统设计专题邀请赛", host: true },
       { id: "nuedc-frontier", name: "全国大学生电子设计竞赛-信息科技前沿专题邀请赛", host: true },
       { id: "optdesign", name: "全国大学生光电设计竞赛", host: true },
+      { id: "ciciec", name: "全国大学生集成电路创新创业大赛", host: true },
+      { id: "socchina", name: "全国大学生嵌入式芯片与系统设计竞赛", host: true },
+      { id: "ict-comp", name: "全国大学生新一代信息通信技术大赛", host: true },
+      { id: "tiaozhanbei-acad-sub", name: "“挑战杯”全国大学生课外学术科技作品竞赛（分赛道）", host: false },
+      { id: "tiaozhanbei-biz-sub", name: "“挑战杯”中国大学生创业计划竞赛（分赛道）", host: false },
     ],
   },
   {
@@ -291,11 +296,6 @@ const COMPETITION_GROUPS = [
     provincial: "特/一等 1 分 · 二等 0.5 分 · 三等 0.1 分",
     rule: "Ⅱ 类竞赛排名前 3 计分，不同 Ⅱ 类赛事累计最高不超过 8 分；全国大学生创新创业训练计划年会展示入围项目按 Ⅱ2 类国家级一等奖计分。",
     items: [
-      { id: "ciciec", name: "全国大学生集成电路创新创业大赛", host: true },
-      { id: "socchina", name: "全国大学生嵌入式芯片与系统设计竞赛", host: true },
-      { id: "ict-comp", name: "全国大学生新一代信息通信技术大赛", host: true },
-      { id: "tiaozhanbei-acad-sub", name: "“挑战杯”全国大学生课外学术科技作品竞赛（分赛道）", host: false },
-      { id: "tiaozhanbei-biz-sub", name: "“挑战杯”中国大学生创业计划竞赛（分赛道）", host: false },
       { id: "smartcar", name: "全国大学生智能汽车竞赛", host: false },
       { id: "jsjds", name: "中国大学生计算机设计大赛", host: false },
       { id: "icpc-ccpc", name: "国际（全国）大学生程序设计竞赛（ACM/ICPC，CCPC）", host: false },
@@ -1165,7 +1165,7 @@ function mergeSemesterCourses(courses) {
 function ensureSemesterShard(semCode) {
   if (!semCode || FULL_CATALOG_READY || LOADED_SEMS.has(semCode)) return Promise.resolve(true);
   if (SEM_PROMISES.has(semCode)) return SEM_PROMISES.get(semCode);
-  const prom = fetchJsonRetry(`./data/sem/${encodeURIComponent(semCode)}.json?v=45`, 3).then((shard) => {
+  const prom = fetchJsonRetry(`./data/sem/${encodeURIComponent(semCode)}.json?v=46`, 3).then((shard) => {
     if (shard && Array.isArray(shard.courses)) {
       if (shard.rev) CATALOG.rev = shard.rev;
       mergeSemesterCourses(shard.courses);
@@ -1193,7 +1193,7 @@ async function init() {
 
   // Step 2: Load full catalog (with weak-network retry) + contributors silently after first paint
   Promise.all([
-    fetchJsonRetry("./data/catalog.json?v=45", 3),
+    fetchJsonRetry("./data/catalog.json?v=46", 3),
     loadLocalContributors(),
   ]).then(([fullCat]) => {
     if (fullCat) {
