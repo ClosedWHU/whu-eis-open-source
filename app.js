@@ -530,12 +530,15 @@ function getEdgeFileUrl(item) {
 }
 
 // Smart multi-CDN auto-racer for mainland China ISPs (CERNET / Telecom / Unicom / Mobile)
-const DEFAULT_CDN_ORDER = ["edge", "cfpages", "fastly", "gcore", "testingcf"];
+// Only race our two dedicated high-throughput edge proxies ("edge" = 189324.xyz ESA, "cfpages" = CF Pages);
+// never let flaky jsDelivr overtake dedicated edges based on a 1KB probe!
+const DEFAULT_CDN_ORDER = ["edge", "cfpages", "fastly", "testingcf"];
+const RACE_CANDIDATES = ["edge", "cfpages"];
 let CDN_ORDER = (() => {
   try {
-    const saved = JSON.parse(sessionStorage.getItem("whu_eis_cdn_order_v47") || "null");
+    const saved = JSON.parse(sessionStorage.getItem("whu_eis_cdn_order_v48") || "null");
     if (Array.isArray(saved) && saved.length) {
-      const clean = saved.filter((n) => DEFAULT_CDN_ORDER.includes(n));
+      const clean = saved.filter((n) => RACE_CANDIDATES.includes(n));
       if (clean.length) return [...new Set([...clean, ...DEFAULT_CDN_ORDER])];
     }
   } catch {}
@@ -557,7 +560,6 @@ function buildCdnUrl(node, item) {
     if (!isHtmlItem(item)) return null;
   }
   if (node === "fastly") return `https://fastly.jsdelivr.net/gh/${CATALOG.repo}@${ref}/${ep}`;
-  if (node === "gcore") return `https://gcore.jsdelivr.net/gh/${CATALOG.repo}@${ref}/${ep}`;
   if (node === "testingcf") return `https://testingcf.jsdelivr.net/gh/${CATALOG.repo}@${ref}/${ep}`;
   return null;
 }
@@ -592,15 +594,15 @@ function raceCdnNodes() {
   if (_cdnRaceStarted || !CATALOG || !CATALOG.rev) return;
   _cdnRaceStarted = true;
   try {
-    if (sessionStorage.getItem("whu_eis_cdn_order_v47")) return;
+    if (sessionStorage.getItem("whu_eis_cdn_order_v48")) return;
   } catch {}
   const probeItem = { p: "00-培养方案与指南/电子信息学院培养方案要点.md", s: 0.01 };
   const winners = [];
-  const probes = DEFAULT_CDN_ORDER.map((node) => {
+  const probes = RACE_CANDIDATES.map((node) => {
     const probeUrl = buildCdnUrl(node, probeItem);
     if (!probeUrl) return Promise.resolve();
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 3200);
+    const timer = setTimeout(() => ctrl.abort(), 3000);
     const t0 = performance.now();
     return fetch(probeUrl, { method: "GET", cache: "no-store", signal: ctrl.signal, priority: "low" })
       .then((res) => (res.ok ? res.text() : Promise.reject(new Error("bad"))))
@@ -619,7 +621,7 @@ function raceCdnNodes() {
       winners.sort((a, b) => a.ms - b.ms);
       CDN_ORDER = [...new Set([...winners.map((w) => w.node), ...DEFAULT_CDN_ORDER])];
       try {
-        sessionStorage.setItem("whu_eis_cdn_order_v47", JSON.stringify(CDN_ORDER));
+        sessionStorage.setItem("whu_eis_cdn_order_v48", JSON.stringify(CDN_ORDER));
       } catch {}
     }
   });
@@ -1057,7 +1059,7 @@ let galleryState = {
 // ================= Initialization =================
 async function loadLocalContributors() {
   try {
-    const r = await fetch("./data/contributors.json?v=47");
+    const r = await fetch("./data/contributors.json?v=48");
     if (r.ok) {
       const data = await r.json();
       if (Array.isArray(data.contributors)) {
@@ -1303,7 +1305,7 @@ function mergeSemesterCourses(courses) {
 function ensureSemesterShard(semCode) {
   if (!semCode || FULL_CATALOG_READY || LOADED_SEMS.has(semCode)) return Promise.resolve(true);
   if (SEM_PROMISES.has(semCode)) return SEM_PROMISES.get(semCode);
-  const prom = fetchJsonRetry(`./data/sem/${encodeURIComponent(semCode)}.json?v=47`, 3).then((shard) => {
+  const prom = fetchJsonRetry(`./data/sem/${encodeURIComponent(semCode)}.json?v=48`, 3).then((shard) => {
     if (shard && Array.isArray(shard.courses)) {
       if (shard.rev) CATALOG.rev = shard.rev;
       mergeSemesterCourses(shard.courses);
@@ -1324,7 +1326,7 @@ let _fullCatalogPromise = null;
 function ensureFullCatalogLoaded() {
   if (FULL_CATALOG_READY) return Promise.resolve(true);
   if (_fullCatalogPromise) return _fullCatalogPromise;
-  _fullCatalogPromise = fetchJsonRetry("./data/catalog.json?v=47", 3).then((fullCat) => {
+  _fullCatalogPromise = fetchJsonRetry("./data/catalog.json?v=48", 3).then((fullCat) => {
     if (fullCat) {
       mergeFullCatalog(fullCat);
       CATALOG.semesters.forEach((s) => LOADED_SEMS.add(s.id.split("-")[0]));
@@ -1391,7 +1393,7 @@ const LOCAL_AVATARS = {
   "wweiyi2004": "./assets/avatars/wweiyi2004.jpg",
   "khg6djmzk6-png": "./assets/avatars/khg6djmzk6-png.jpg",
   "Hetu-108": "./assets/avatars/Hetu-108.jpg",
-  "dandelion096": "./assets/avatars/dandelion096.jpg",
+  "dandelion096": "./assets/avatars/dandelion096.jpg?v=48",
 };
 
 function resolveAvatarUrl(avatar, id) {
@@ -3321,13 +3323,16 @@ async function loadPdfDocument(item) {
   }
 
   // Pure On-Demand Range Path: for large PDFs (> 6 MB), fetch ONLY EOF xref + Page 1 in 512 KB slices
-  // (disableStream: true & disableAutoFetch: true stop 4G congestion from downloading Pages 2..80 before Page 1!)
+  // with a 5.5s stall watchdog so if one edge node hiccups we switch to the backup edge immediately!
   if (!loadedDoc) {
     const candidates = getPreviewCandidates(item);
-    for (const candUrl of candidates) {
+    for (let idx = 0; idx < candidates.length; idx++) {
+      const candUrl = candidates[idx];
       if (loadToken !== pdfState.renderToken) return;
+      let loadingTask = null;
+      let watchdog = null;
       try {
-        const loadingTask = pdfjsLib.getDocument({
+        loadingTask = pdfjsLib.getDocument({
           url: candUrl,
           ...cmapOpts,
           rangeChunkSize: 524288,
@@ -3342,9 +3347,21 @@ async function loadPdfDocument(item) {
             bar.style.width = `${pct}%`;
           }
         };
-        loadedDoc = await loadingTask.promise;
+        const hasFallback = idx < candidates.length - 1;
+        loadedDoc = await (hasFallback
+          ? Promise.race([
+              loadingTask.promise,
+              new Promise((_, rej) => {
+                watchdog = setTimeout(() => rej(new Error("Range load timeout")), 5500);
+              }),
+            ])
+          : loadingTask.promise);
+        clearTimeout(watchdog);
         break;
-      } catch {}
+      } catch {
+        clearTimeout(watchdog);
+        try { if (loadingTask) loadingTask.destroy(); } catch {}
+      }
     }
   }
 
