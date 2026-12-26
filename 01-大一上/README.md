@@ -6,7 +6,7 @@
 
 ![Semester](https://img.shields.io/badge/Term-Year1--Term1-0F172A?style=flat-square&labelColor=0284C7)
 
-<p><a href="../README.md">返回首页</a> · <a href="https://whu-eis-courseware.pages.dev/">在线资料站</a> · <a href="../LARGE_FILES.md">超大教材包</a> · <a href="../02-%E5%A4%A7%E4%B8%80%E4%B8%8B/">大一下（含暑 1） →</a></p>
+<p><a href="../README.md">返回首页</a> · <a href="https://189324.xyz/">在线资料站</a> · <a href="../LARGE_FILES.md">超大教材包</a> · <a href="../02-%E5%A4%A7%E4%B8%80%E4%B8%8B/">大一下（含暑 1） →</a></p>
 
 </div>
 
