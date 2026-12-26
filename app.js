@@ -1124,7 +1124,7 @@ function mergeSemesterCourses(courses) {
 function ensureSemesterShard(semCode) {
   if (!semCode || FULL_CATALOG_READY || LOADED_SEMS.has(semCode)) return Promise.resolve(true);
   if (SEM_PROMISES.has(semCode)) return SEM_PROMISES.get(semCode);
-  const prom = fetchJsonRetry(`./data/sem/${encodeURIComponent(semCode)}.json?v=42`, 3).then((shard) => {
+  const prom = fetchJsonRetry(`./data/sem/${encodeURIComponent(semCode)}.json?v=43`, 3).then((shard) => {
     if (shard && Array.isArray(shard.courses)) {
       if (shard.rev) CATALOG.rev = shard.rev;
       mergeSemesterCourses(shard.courses);
@@ -1152,7 +1152,7 @@ async function init() {
 
   // Step 2: Load full catalog (with weak-network retry) + contributors silently after first paint
   Promise.all([
-    fetchJsonRetry("./data/catalog.json?v=42", 3),
+    fetchJsonRetry("./data/catalog.json?v=43", 3),
     loadLocalContributors(),
   ]).then(([fullCat]) => {
     if (fullCat) {
