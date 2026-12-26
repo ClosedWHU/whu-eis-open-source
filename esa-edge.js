@@ -1,5 +1,6 @@
-// Aliyun ESA Pages Edge Function: handles /f/<ref>/<path> and /api/file
-// - Runs on Aliyun Hong Kong / Asia-Pacific edge POPs for fast mainland China access
+// Aliyun ESA Pages Edge Function (v44): handles /f/<ref>/<path> and /api/file
+// - Uses Aliyun ESA's native global `cache.get()` / `cache.put()` API (with required http:// key!)
+// - Caches BOTH pinned-SHA full GET files (<=8MB) AND HTTP 206 Range PDF chunks (<=2MB) at the edge POP
 // - Full parity with Cloudflare Pages Functions (Range 206, ?render=1 sandboxed HTML, ?dl=1 UTF-8 downloads, CORS)
 // - Delegates all static site requests to env.Assets.fetch(request)
 
@@ -47,7 +48,7 @@ function corsHeaders() {
     "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Methods": "GET, HEAD, OPTIONS",
     "Access-Control-Allow-Headers": "Range, Content-Type",
-    "Access-Control-Expose-Headers": "Content-Length, Content-Range, Accept-Ranges, Content-Disposition, Content-Type",
+    "Access-Control-Expose-Headers": "Content-Length, Content-Range, Accept-Ranges, Content-Disposition, Content-Type, X-WHU-Edge-Cache",
   };
 }
 
@@ -78,6 +79,35 @@ async function fetchWithFallbacks(urls, method, headers) {
     } catch {}
   }
   return null;
+}
+
+// Aliyun ESA Cache API helper (`cache.get`/`cache.put` requires http:// URL key!)
+async function esaCacheGet(httpKey) {
+  try {
+    if (typeof cache !== "undefined" && typeof cache.get === "function") {
+      return await cache.get(httpKey);
+    }
+    if (typeof caches !== "undefined" && caches.default) {
+      return await caches.default.match(httpKey);
+    }
+  } catch {}
+  return undefined;
+}
+
+function esaCachePut(httpKey, resp, ctx) {
+  try {
+    let p = null;
+    if (typeof cache !== "undefined" && typeof cache.put === "function") {
+      p = cache.put(httpKey, resp);
+    } else if (typeof caches !== "undefined" && caches.default) {
+      p = caches.default.put(httpKey, resp);
+    }
+    if (p && ctx && typeof ctx.waitUntil === "function") {
+      ctx.waitUntil(p.catch(() => {}));
+    } else if (p && typeof p.catch === "function") {
+      p.catch(() => {});
+    }
+  } catch {}
 }
 
 async function handlePathProxy(request, url, ctx) {
@@ -111,22 +141,33 @@ async function handlePathProxy(request, url, ctx) {
   const fileName = decodedRest.split("/").pop() || "file";
   const ext = getExt(fileName);
   const renderHtml = url.searchParams.get("render") === "1" && (ext === ".html" || ext === ".htm");
-  const rangeHeader = request.headers.get("Range");
+  const rangeHeader = (request.headers.get("Range") || "").trim();
 
-  const canUseEdgeCache = isPinnedSha && request.method === "GET" && !rangeHeader && !url.searchParams.has("probe");
-  const edgeCache = typeof caches !== "undefined" && caches.default ? caches.default : null;
-  const cacheKeyUrl = url.origin + "/f/" + ref + "/" + cleanEncodedPath + (renderHtml ? "?render=1" : "");
+  // Aliyun ESA Cache API requires http:// key (never https://)
+  const canUseEdgeCache = isPinnedSha && request.method === "GET" && !url.searchParams.has("probe");
+  const cacheSuffix =
+    (renderHtml ? "?render=1" : "") +
+    (rangeHeader ? (renderHtml ? "&" : "?") + "esa_rng=" + encodeURIComponent(rangeHeader) : "");
+  const httpCacheKey = `http://${url.host}/f/${ref}/${cleanEncodedPath}${cacheSuffix}`;
 
-  if (canUseEdgeCache && edgeCache) {
-    try {
-      const hit = await edgeCache.match(cacheKeyUrl);
-      if (hit) return hit;
-    } catch {}
+  if (canUseEdgeCache) {
+    const hit = await esaCacheGet(httpCacheKey);
+    if (hit) {
+      const origStatus = Number(hit.headers.get("X-Esa-Orig-Status") || hit.status || 200);
+      const hitHeaders = new Headers(hit.headers);
+      hitHeaders.delete("X-Esa-Orig-Status");
+      hitHeaders.set("X-WHU-Edge-Cache", "HIT");
+      for (const [k, v] of Object.entries(corsHeaders())) hitHeaders.set(k, v);
+      return new Response(hit.body, { status: origStatus, headers: hitHeaders });
+    }
   }
 
   const upstreamHeaders = new Headers();
-  upstreamHeaders.set("User-Agent", "WHU-EIS-OpenCourseware-ESA/1.0");
-  if (rangeHeader) upstreamHeaders.set("Range", rangeHeader);
+  upstreamHeaders.set("User-Agent", "WHU-EIS-OpenCourseware-ESA/2.0");
+  if (rangeHeader) {
+    upstreamHeaders.set("Range", rangeHeader);
+    upstreamHeaders.set("Accept-Encoding", "identity");
+  }
 
   const upstreams = [
     `https://raw.githubusercontent.com/${OWNER}/${REPO}/${ref}/${cleanEncodedPath}`,
@@ -152,6 +193,7 @@ async function handlePathProxy(request, url, ctx) {
     "Cache-Control",
     isPinnedSha ? "public, max-age=31536000, s-maxage=31536000, immutable" : "public, max-age=3600, s-maxage=3600"
   );
+  outHeaders.set("X-WHU-Edge-Cache", "MISS");
 
   if (renderHtml) {
     outHeaders.set(
@@ -171,19 +213,29 @@ async function handlePathProxy(request, url, ctx) {
     outHeaders.set("Content-Disposition", `inline; filename="${asciiFallback}"; filename*=UTF-8''${utf8Encoded}`);
   }
 
-  const response = new Response(request.method === "HEAD" ? null : upstreamRes.body, {
+  const contentLen = Number(upstreamRes.headers.get("Content-Length") || "0");
+  const shouldCache =
+    canUseEdgeCache &&
+    (upstreamRes.status === 200 || upstreamRes.status === 206) &&
+    contentLen > 0 &&
+    contentLen <= (rangeHeader ? 2 * 1024 * 1024 : 8 * 1024 * 1024);
+
+  if (shouldCache) {
+    // Store 206 chunks wrapped as status 200 (with X-Esa-Orig-Status: 206) so ESA Cache accepts Range slices!
+    const [clientStream, cacheStream] = upstreamRes.body.tee();
+    const cacheHeaders = new Headers(outHeaders);
+    cacheHeaders.set("Cache-Control", "public, max-age=2592000");
+    if (upstreamRes.status === 206) {
+      cacheHeaders.set("X-Esa-Orig-Status", "206");
+    }
+    esaCachePut(httpCacheKey, new Response(cacheStream, { status: 200, headers: cacheHeaders }), ctx);
+    return new Response(clientStream, { status: upstreamRes.status, headers: outHeaders });
+  }
+
+  return new Response(request.method === "HEAD" ? null : upstreamRes.body, {
     status: upstreamRes.status,
     headers: outHeaders,
   });
-
-  if (canUseEdgeCache && edgeCache && response.status === 200) {
-    try {
-      const p = edgeCache.put(cacheKeyUrl, response.clone());
-      if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(p);
-    } catch {}
-  }
-
-  return response;
 }
 
 async function handleApiFile(request, url) {
@@ -225,9 +277,12 @@ async function handleApiFile(request, url) {
   }
 
   const upstreamHeaders = new Headers();
-  upstreamHeaders.set("User-Agent", "WHU-EIS-OpenCourseware-ESA/1.0");
+  upstreamHeaders.set("User-Agent", "WHU-EIS-OpenCourseware-ESA/2.0");
   const rangeHeader = request.headers.get("Range");
-  if (rangeHeader) upstreamHeaders.set("Range", rangeHeader);
+  if (rangeHeader) {
+    upstreamHeaders.set("Range", rangeHeader);
+    upstreamHeaders.set("Accept-Encoding", "identity");
+  }
 
   const upstreamRes = await fetchWithFallbacks(upstreams, request.method, upstreamHeaders);
   if (!upstreamRes) {

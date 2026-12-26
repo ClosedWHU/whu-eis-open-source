@@ -26,7 +26,7 @@ const IS_EDGE_HOST =
 
 const EDGE_PROXY_ORIGIN = IS_EDGE_HOST
   ? ""
-  : "https://whu-eis-courseware.pages.dev";
+  : "https://189324.xyz";
 
 const CURRICULUM_YEARS = {
   "2026": { label: "2026级培养方案（136学分）", ready: true, note: "" },
@@ -586,6 +586,12 @@ let _cdnRaceStarted = false;
 function raceCdnNodes() {
   if (_cdnRaceStarted || !CATALOG || !CATALOG.rev) return;
   _cdnRaceStarted = true;
+  // On our dedicated Aliyun ESA domain (189324.xyz), keep same-origin ESA Edge locked as #1
+  // (live China benchmarks show 189324.xyz is 2x+ faster & far more stable than overseas jsDelivr/Fastly)
+  if (location.hostname === "189324.xyz" || location.hostname.endsWith(".189324.xyz")) {
+    CDN_ORDER = [...DEFAULT_CDN_ORDER];
+    return;
+  }
   try {
     if (sessionStorage.getItem("whu_eis_cdn_order")) return;
   } catch {}
@@ -657,9 +663,30 @@ function loadScriptOnce(src) {
   return p;
 }
 
+async function loadScriptWithFallback(urls) {
+  for (const src of urls) {
+    try {
+      await loadScriptOnce(src);
+      return;
+    } catch {}
+  }
+  throw new Error("All script sources failed");
+}
+
+let _pdfWorkerWarmed = false;
+function warmPdfWorkerOnce() {
+  if (_pdfWorkerWarmed) return;
+  _pdfWorkerWarmed = true;
+  fetch("./vendor/pdfjs/pdf.worker.min.js?v=9", { priority: "low" }).catch(() => {});
+}
+
 async function ensurePdfJs() {
+  warmPdfWorkerOnce();
   if (window.pdfjsLib) return window.pdfjsLib;
-  await loadScriptOnce("./vendor/pdfjs/pdf.min.js?v=9");
+  await loadScriptWithFallback([
+    "https://registry.npmmirror.com/pdfjs-dist/3.11.174/files/build/pdf.min.js",
+    "./vendor/pdfjs/pdf.min.js?v=9",
+  ]);
   if (window.pdfjsLib) {
     window.pdfjsLib.GlobalWorkerOptions.workerSrc = "./vendor/pdfjs/pdf.worker.min.js?v=9";
   }
@@ -668,8 +695,14 @@ async function ensurePdfJs() {
 
 async function ensureDocxPreview() {
   if (window.docx && window.docx.renderAsync) return window.docx;
-  await loadScriptOnce("./vendor/docx/jszip.min.js?v=26");
-  await loadScriptOnce("./vendor/docx/docx-preview.min.js?v=26");
+  await loadScriptWithFallback([
+    "https://registry.npmmirror.com/jszip/3.10.1/files/dist/jszip.min.js",
+    "./vendor/docx/jszip.min.js?v=26",
+  ]);
+  await loadScriptWithFallback([
+    "https://registry.npmmirror.com/docx-preview/0.3.3/files/dist/docx-preview.min.js",
+    "./vendor/docx/docx-preview.min.js?v=26",
+  ]);
   return window.docx;
 }
 
@@ -778,10 +811,10 @@ function prefetchPreview(item) {
     fetchBufferSmart(item, null, true).catch(() => {});
   } else if (item.k === "pdf") {
     ensurePdfJs().catch(() => {});
-    if (!item.s || item.s <= 3.5) {
+    if (!item.s || item.s <= 2.5) {
       fetchBufferSmart(item, null, false).catch(() => {});
     } else {
-      fetch(getFastEdgeUrl(item), { headers: { Range: "bytes=0-1048575" }, priority: "low" }).catch(() => {});
+      fetch(getFastEdgeUrl(item), { headers: { Range: "bytes=0-262143" }, priority: "low" }).catch(() => {});
     }
   } else if (item.k === "doc" && lower.endsWith(".docx")) {
     ensureDocxPreview().catch(() => {});
@@ -1124,7 +1157,7 @@ function mergeSemesterCourses(courses) {
 function ensureSemesterShard(semCode) {
   if (!semCode || FULL_CATALOG_READY || LOADED_SEMS.has(semCode)) return Promise.resolve(true);
   if (SEM_PROMISES.has(semCode)) return SEM_PROMISES.get(semCode);
-  const prom = fetchJsonRetry(`./data/sem/${encodeURIComponent(semCode)}.json?v=43`, 3).then((shard) => {
+  const prom = fetchJsonRetry(`./data/sem/${encodeURIComponent(semCode)}.json?v=44`, 3).then((shard) => {
     if (shard && Array.isArray(shard.courses)) {
       if (shard.rev) CATALOG.rev = shard.rev;
       mergeSemesterCourses(shard.courses);
@@ -1152,7 +1185,7 @@ async function init() {
 
   // Step 2: Load full catalog (with weak-network retry) + contributors silently after first paint
   Promise.all([
-    fetchJsonRetry("./data/catalog.json?v=43", 3),
+    fetchJsonRetry("./data/catalog.json?v=44", 3),
     loadLocalContributors(),
   ]).then(([fullCat]) => {
     if (fullCat) {
@@ -3087,9 +3120,8 @@ async function loadPdfDocument(item) {
 
   let loadedDoc = null;
 
-  // Hybrid Fast Path: PDFs <= 3.5 MB (85%+ of exams/notes!) fetch in 1 single HTTP 200 stream
-  // instead of 4-6 sequential cross-border Range RTTs, AND get persisted offline in sw.js Cache Storage!
-  const useSingleShot = !item.s || item.s <= 3.5;
+  // Hybrid Fast Path: PDFs <= 2.5 MB fetch in 1 single HTTP 200 stream (cached in ESA Edge & sw.js!)
+  const useSingleShot = !item.s || item.s <= 2.5;
   if (useSingleShot) {
     try {
       const buf = await fetchBufferSmart(
@@ -3113,7 +3145,7 @@ async function loadPdfDocument(item) {
     } catch {}
   }
 
-  // Range Streaming Path: for large PDFs (> 3.5 MB textbooks) or fallback, use 1 MB Range chunks!
+  // Range Streaming Path: for large PDFs (> 2.5 MB), use 256 KB Range chunks (4x less data before Page 1!)
   if (!loadedDoc) {
     const candidates = getPreviewCandidates(item);
     for (const candUrl of candidates) {
@@ -3123,7 +3155,7 @@ async function loadPdfDocument(item) {
           url: candUrl,
           cMapUrl: "./vendor/pdfjs/cmaps/",
           cMapPacked: true,
-          rangeChunkSize: 1048576,
+          rangeChunkSize: 262144,
           disableAutoFetch: true,
           disableStream: false,
         });
