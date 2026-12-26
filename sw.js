@@ -5,7 +5,7 @@
 // - Cache-First LRU (max 25 files, <=12MB each) for immutable pinned-SHA course files (PDF/DOCX/Images/MD)
 // - Passes HTTP Range (206), dl=1 downloads, probes, Office Online & Giscus straight through
 
-const SHELL_CACHE = "whu-eis-shell-v40";
+const SHELL_CACHE = "whu-eis-shell-v41";
 const FILES_CACHE = "whu-eis-files-v36";
 const MAX_CACHED_FILES = 35;
 const MAX_FILE_BYTES = 12 * 1024 * 1024;
@@ -28,7 +28,10 @@ self.addEventListener("activate", (event) => {
 
 function isPinnedCourseFile(url) {
   if (
-    (url.origin === self.location.origin || url.origin === "https://whu-eis-courseware.pages.dev") &&
+    (url.origin === self.location.origin ||
+      url.origin === "https://189324.xyz" ||
+      url.origin === "https://www.189324.xyz" ||
+      url.origin === "https://whu-eis-courseware.pages.dev") &&
     /^\/f\/[0-9a-f]{7,40}\//i.test(url.pathname)
   ) {
     return true;
@@ -46,7 +49,7 @@ function isVersionedShellAsset(url) {
   if (url.origin !== self.location.origin) return false;
   const p = url.pathname;
   if (p.includes("/vendor/") || p.includes("/assets/")) return true;
-  if (p.endsWith("/styles.css") || p.endsWith("/app.js") || p.endsWith("/data/catalog.json")) {
+  if (p.endsWith("/styles.css") || p.endsWith("/app.js") || p.endsWith("/data/catalog.json") || p.includes("/data/sem/")) {
     return url.searchParams.has("v");
   }
   return false;

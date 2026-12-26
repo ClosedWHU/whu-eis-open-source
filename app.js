@@ -18,10 +18,15 @@ const GISCUS_CONFIG = {
 const QQ_GROUP = "1075072637";
 const QQ_GROUP_2 = "730283593";
 
-const EDGE_PROXY_ORIGIN =
-  location.hostname.endsWith(".pages.dev")
-    ? ""
-    : "https://whu-eis-courseware.pages.dev";
+const IS_EDGE_HOST =
+  location.hostname === "189324.xyz" ||
+  location.hostname.endsWith(".189324.xyz") ||
+  location.hostname.endsWith(".aliyun-esa.net") ||
+  location.hostname.endsWith(".pages.dev");
+
+const EDGE_PROXY_ORIGIN = IS_EDGE_HOST
+  ? ""
+  : "https://whu-eis-courseware.pages.dev";
 
 const CURRICULUM_YEARS = {
   "2026": { label: "2026级培养方案（136学分）", ready: true, note: "" },
@@ -1082,6 +1087,60 @@ function registerServiceWorker() {
   }
 }
 
+const LOADED_SEMS = new Set();
+const SEM_PROMISES = new Map();
+
+async function fetchJsonRetry(url, retries = 3) {
+  for (let i = 0; i < retries; i++) {
+    try {
+      const r = await fetch(url);
+      if (r.ok) return await r.json();
+    } catch {}
+    if (i < retries - 1) await new Promise((res) => setTimeout(res, 250 * (i + 1)));
+  }
+  return null;
+}
+
+function mergeSemesterCourses(courses) {
+  if (!Array.isArray(courses)) return;
+  const byId = new Map();
+  ALL_COURSES.forEach((c) => byId.set(c.id, c));
+  courses.forEach((fc) => {
+    const target = byId.get(fc.id);
+    if (!target) return;
+    target.files = (fc.files || []).map((f) => {
+      if (!f.p) {
+        const bDir = BUCKET_DIR_BY_SHORT[f.b] || "01-课件讲义";
+        f.p = `${target.id}/${bDir}/${f.n}`;
+      }
+      return f;
+    });
+    target.large = fc.large || [];
+    target.fc = target.files.length;
+    target.lc = target.large.length;
+  });
+}
+
+function ensureSemesterShard(semCode) {
+  if (!semCode || FULL_CATALOG_READY || LOADED_SEMS.has(semCode)) return Promise.resolve(true);
+  if (SEM_PROMISES.has(semCode)) return SEM_PROMISES.get(semCode);
+  const prom = fetchJsonRetry(`./data/sem/${encodeURIComponent(semCode)}.json?v=41`, 3).then((shard) => {
+    if (shard && Array.isArray(shard.courses)) {
+      if (shard.rev) CATALOG.rev = shard.rev;
+      mergeSemesterCourses(shard.courses);
+      LOADED_SEMS.add(semCode);
+      if (state.mode === "course") {
+        const c = findCourseForRoute(state.activeCourseId);
+        if (c && document.getElementById("courseContentArea")) renderCourseContent(c);
+      }
+      return true;
+    }
+    return false;
+  });
+  SEM_PROMISES.set(semCode, prom);
+  return prom;
+}
+
 async function init() {
   // Step 1: Instant 0ms boot from embedded 2.2KB core manifest — ZERO blank screen!
   hydrateCoreCatalog();
@@ -1091,13 +1150,14 @@ async function init() {
   handleHashRoute();
   registerServiceWorker();
 
-  // Step 2: Load full 5,039-file index + contributors silently right after first paint
+  // Step 2: Load full catalog (with weak-network retry) + contributors silently after first paint
   Promise.all([
-    fetch("./data/catalog.json?v=40").then((r) => (r.ok ? r.json() : null)).catch(() => null),
+    fetchJsonRetry("./data/catalog.json?v=41", 3),
     loadLocalContributors(),
   ]).then(([fullCat]) => {
     if (fullCat) {
       mergeFullCatalog(fullCat);
+      CATALOG.semesters.forEach((s) => LOADED_SEMS.add(s.id.split("-")[0]));
     } else {
       FULL_CATALOG_READY = true;
       indexContributorFiles();
@@ -1537,8 +1597,10 @@ function renderCourse(course) {
 
 function renderCourseContent(course) {
   const area = document.getElementById("courseContentArea");
-  if (!FULL_CATALOG_READY) {
-    area.innerHTML = `<div class="empty-box"><h3>正在同步本课文件清单…</h3><p>首次打开稍等片刻，之后将自动本地缓存秒开</p></div>`;
+  const repoSemCode = (course.id || "").startsWith("2026/") ? "" : (course.id.split("/")[0] || "").split("-")[0];
+  if (!FULL_CATALOG_READY && repoSemCode && !LOADED_SEMS.has(repoSemCode)) {
+    area.innerHTML = `<div class="empty-box"><h3>正在快速加载本学期目录…</h3><p>仅需几 KB，片刻即开并自动缓存</p></div>`;
+    ensureSemesterShard(repoSemCode);
     return;
   }
   const allItems = [...course.files, ...course.large];

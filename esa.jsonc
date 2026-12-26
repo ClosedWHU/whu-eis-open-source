@@ -1,0 +1,11 @@
+{
+  "name": "whu-eis-courseware",
+  "entry": "./esa-edge.js",
+  "assets": {
+    "directory": "."
+  },
+  "edgeFunctionFirst": [
+    "/f/*",
+    "/api/*"
+  ]
+}
