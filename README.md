@@ -71,6 +71,12 @@
         <sub><b>麻花</b></sub>
       </a>
     </td>
+    <td align="center" width="120">
+      <a href="https://github.com/gogelashvilishushanik-commits">
+        <img src="./assets/avatars/gogelashvilishushanik-commits.jpg" width="60" height="60" alt="gogelashvilishushanik-commits" /><br />
+        <sub><b>神圣的资本家</b></sub>
+      </a>
+    </td>
   </tr>
 </table>
 

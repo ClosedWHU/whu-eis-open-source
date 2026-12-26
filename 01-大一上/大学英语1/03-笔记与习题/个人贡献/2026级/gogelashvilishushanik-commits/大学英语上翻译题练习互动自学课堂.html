@@ -1,0 +1,1631 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>大学英语翻译精讲互动阅读器（带音标与真人语音）</title>
+<style>
+    :root {
+        --bg: #F1F5F9;
+        --sidebar-bg: #0F172A;
+        --sidebar-hover: #1E293B;
+        --sidebar-active: #2563EB;
+        --card-bg: #FFFFFF;
+        --border: #E2E8F0;
+        --border-strong: #CBD5E1;
+        --text-main: #0F172A;
+        --text-secondary: #475569;
+        --text-muted: #64748B;
+        --primary: #1D4ED8;
+        --primary-soft: #EFF6FF;
+        --primary-border: #BFDBFE;
+        --teal: #0F766E;
+        --teal-soft: #F0FDFA;
+        --amber: #B45309;
+        --amber-soft: #FEF3C7;
+        --green: #15803D;
+        --green-soft: #F0FDF4;
+        --green-border: #BBF7D0;
+        --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06);
+        --shadow-md: 0 6px 18px rgba(15, 23, 42, 0.08);
+        --shadow-lg: 0 14px 32px rgba(15, 23, 42, 0.14);
+    }
+
+    [data-theme="sepia"] {
+        --bg: #F4EFE6;
+        --sidebar-bg: #29231E;
+        --sidebar-hover: #3D352E;
+        --sidebar-active: #9A5B13;
+        --card-bg: #FBF8F2;
+        --border: #E2D9C8;
+        --border-strong: #CEBFA6;
+        --text-main: #26221E;
+        --text-secondary: #574F46;
+        --text-muted: #786E62;
+        --primary: #8C4A08;
+        --primary-soft: #F5ECDC;
+        --primary-border: #DEC8A4;
+    }
+
+    [data-theme="green"] {
+        --bg: #E6F0E8;
+        --sidebar-bg: #162B1E;
+        --sidebar-hover: #213F2D;
+        --sidebar-active: #1F6E43;
+        --card-bg: #F5FAF6;
+        --border: #C9DDD0;
+        --border-strong: #A9C7B3;
+        --text-main: #16261C;
+        --text-secondary: #3D5646;
+        --text-muted: #5B7665;
+        --primary: #166534;
+        --primary-soft: #E3F2E8;
+        --primary-border: #A7D7B8;
+    }
+
+    * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+    }
+
+    body {
+        font-family: "Microsoft YaHei", "PingFang SC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        background: var(--bg);
+        color: var(--text-main);
+        display: flex;
+        min-height: 100vh;
+        overflow-x: hidden;
+    }
+
+    /* Left Textbook Sidebar */
+    .sidebar {
+        width: 280px;
+        background: var(--sidebar-bg);
+        color: #F8FAFC;
+        display: flex;
+        flex-direction: column;
+        position: fixed;
+        top: 0;
+        bottom: 0;
+        left: 0;
+        z-index: 40;
+        box-shadow: 2px 0 12px rgba(0, 0, 0, 0.15);
+    }
+
+    .brand-box {
+        padding: 18px 18px 14px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        background: linear-gradient(135deg, #0F172A 0%, #1E3A8A 100%);
+    }
+
+    .brand-badge {
+        display: inline-block;
+        font-size: 11px;
+        font-weight: 700;
+        color: #DBEAFE;
+        background: rgba(59, 130, 246, 0.3);
+        border: 1px solid rgba(147, 197, 253, 0.35);
+        padding: 2px 8px;
+        border-radius: 999px;
+        margin-bottom: 6px;
+    }
+
+    .brand-title {
+        font-size: 16px;
+        font-weight: 700;
+        letter-spacing: 0.3px;
+        line-height: 1.35;
+    }
+
+    .progress-wrap {
+        margin-top: 12px;
+    }
+
+    .progress-meta {
+        display: flex;
+        justify-content: space-between;
+        font-size: 12px;
+        color: #CBD5E1;
+        margin-bottom: 5px;
+    }
+
+    .progress-track {
+        height: 6px;
+        background: rgba(255, 255, 255, 0.14);
+        border-radius: 999px;
+        overflow: hidden;
+    }
+
+    .progress-fill {
+        height: 100%;
+        background: linear-gradient(90deg, #38BDF8, #34D399);
+        width: 0%;
+        transition: width 0.3s ease;
+    }
+
+    .nav-scroll {
+        flex: 1;
+        overflow-y: auto;
+        padding: 12px 10px 24px;
+    }
+
+    .unit-group {
+        margin-bottom: 14px;
+    }
+
+    .unit-header {
+        font-size: 11.5px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.6px;
+        color: #93C5FD;
+        padding: 4px 10px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+
+    .lesson-btn {
+        width: 100%;
+        text-align: left;
+        border: none;
+        background: transparent;
+        color: #E2E8F0;
+        padding: 9px 11px;
+        border-radius: 8px;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        font-size: 13.5px;
+        transition: all 0.16s ease;
+        margin-top: 3px;
+        font-family: inherit;
+    }
+
+    .lesson-btn:hover {
+        background: var(--sidebar-hover);
+        color: #FFFFFF;
+    }
+
+    .lesson-btn.active {
+        background: var(--sidebar-active);
+        color: #FFFFFF;
+        font-weight: 700;
+        box-shadow: 0 4px 12px rgba(37, 99, 235, 0.38);
+    }
+
+    .lesson-num {
+        font-size: 11.5px;
+        opacity: 0.78;
+        font-family: "Segoe UI", sans-serif;
+        margin-right: 4px;
+    }
+
+    .done-dot {
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        font-size: 11px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(255, 255, 255, 0.08);
+        color: transparent;
+        flex-shrink: 0;
+    }
+
+    .done-dot.mastered {
+        background: #10B981;
+        color: #FFFFFF;
+        font-weight: 700;
+    }
+
+    /* Main Workspace */
+    .main-area {
+        margin-left: 280px;
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+    }
+
+    /* Sticky Textbook Control Header */
+    .topbar {
+        position: sticky;
+        top: 0;
+        z-index: 30;
+        background: rgba(255, 255, 255, 0.94);
+        backdrop-filter: blur(10px);
+        border-bottom: 1px solid var(--border-strong);
+        padding: 12px 28px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        box-shadow: var(--shadow-sm);
+    }
+
+    .topbar-left {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+
+    .mobile-menu-btn {
+        display: none;
+        border: 1px solid var(--border-strong);
+        background: #FFFFFF;
+        border-radius: 6px;
+        padding: 6px 10px;
+        cursor: pointer;
+        font-size: 14px;
+    }
+
+    .unit-chip {
+        background: #1E3A8A;
+        color: #FFFFFF;
+        font-weight: 700;
+        font-size: 12.5px;
+        padding: 3px 10px;
+        border-radius: 6px;
+        font-family: "Segoe UI", sans-serif;
+    }
+
+    .lesson-heading {
+        font-size: 18px;
+        font-weight: 700;
+        color: var(--text-main);
+    }
+
+    .topic-pill {
+        font-size: 12px;
+        color: var(--text-secondary);
+        background: #F1F5F9;
+        border: 1px solid var(--border-strong);
+        padding: 2px 9px;
+        border-radius: 999px;
+    }
+
+    .topbar-right {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+
+    /* Mode Tabs */
+    .mode-tabs {
+        display: inline-flex;
+        background: #F1F5F9;
+        padding: 3px;
+        border-radius: 9px;
+        border: 1px solid var(--border);
+    }
+
+    .mode-tab {
+        border: none;
+        background: transparent;
+        color: var(--text-secondary);
+        font-size: 13px;
+        font-weight: 600;
+        padding: 6px 13px;
+        border-radius: 7px;
+        cursor: pointer;
+        font-family: inherit;
+        transition: all 0.15s;
+    }
+
+    .mode-tab.active {
+        background: #FFFFFF;
+        color: var(--primary);
+        box-shadow: 0 1px 4px rgba(15, 23, 42, 0.1);
+    }
+
+    .master-btn {
+        border: 1px solid var(--border-strong);
+        background: #FFFFFF;
+        color: var(--text-secondary);
+        font-size: 13px;
+        font-weight: 600;
+        padding: 6px 13px;
+        border-radius: 8px;
+        cursor: pointer;
+        font-family: inherit;
+        transition: all 0.15s;
+    }
+
+    .master-btn.mastered {
+        background: var(--green-soft);
+        border-color: #86EFAC;
+        color: var(--green);
+    }
+
+    /* Audio Console Bar */
+    .audio-bar {
+        background: linear-gradient(90deg, #EFF6FF 0%, #F0FDFA 100%);
+        border-bottom: 1px solid #BFDBFE;
+        padding: 9px 28px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+    }
+
+    .audio-controls {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+
+    .play-main-btn {
+        border: none;
+        background: var(--primary);
+        color: #FFFFFF;
+        font-weight: 700;
+        font-size: 13.5px;
+        padding: 7px 16px;
+        border-radius: 999px;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-family: inherit;
+        box-shadow: 0 3px 10px rgba(29, 78, 216, 0.25);
+        transition: transform 0.1s, background 0.15s;
+    }
+
+    .play-main-btn:hover {
+        background: #1E40AF;
+    }
+
+    .play-main-btn.playing {
+        background: #DC2626;
+        box-shadow: 0 3px 10px rgba(220, 38, 38, 0.25);
+    }
+
+    .ctrl-btn {
+        border: 1px solid #BFDBFE;
+        background: #FFFFFF;
+        color: #1E3A8A;
+        font-size: 12.5px;
+        font-weight: 600;
+        padding: 5px 11px;
+        border-radius: 999px;
+        cursor: pointer;
+        font-family: inherit;
+        transition: all 0.15s;
+    }
+
+    .ctrl-btn:hover {
+        background: #DBEAFE;
+    }
+
+    .ctrl-btn.active {
+        background: #1E3A8A;
+        color: #FFFFFF;
+        border-color: #1E3A8A;
+    }
+
+    .audio-status {
+        font-size: 12.5px;
+        color: #1E3A8A;
+        font-weight: 600;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .speed-group {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        background: #FFFFFF;
+        padding: 2px 5px;
+        border-radius: 999px;
+        border: 1px solid #BFDBFE;
+        font-size: 12px;
+    }
+
+    .speed-btn {
+        border: none;
+        background: transparent;
+        color: var(--text-secondary);
+        font-size: 12px;
+        font-weight: 600;
+        padding: 3px 8px;
+        border-radius: 999px;
+        cursor: pointer;
+    }
+
+    .speed-btn.active {
+        background: var(--primary);
+        color: #FFFFFF;
+    }
+
+    /* Content Container */
+    .content-wrap {
+        max-width: 1040px;
+        width: 100%;
+        margin: 0 auto;
+        padding: 22px 28px 60px;
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+    }
+
+    .section-card {
+        background: var(--card-bg);
+        border: 1px solid var(--border-strong);
+        border-radius: 12px;
+        padding: 18px 22px;
+        box-shadow: var(--shadow-sm);
+    }
+
+    .cn-section {
+        border-left: 5px solid #334155;
+        background: linear-gradient(180deg, #FFFFFF 0%, #F8FAFC 100%);
+    }
+
+    .en-section {
+        border-left: 5px solid var(--primary);
+    }
+
+    .analysis-card {
+        border-left: 5px solid var(--teal);
+    }
+
+    .card-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 11px;
+        padding-bottom: 8px;
+        border-bottom: 1px dashed var(--border-strong);
+    }
+
+    .card-title {
+        font-size: 14.5px;
+        font-weight: 700;
+        color: var(--text-main);
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .card-hint {
+        font-size: 12px;
+        color: var(--text-muted);
+        font-weight: 400;
+    }
+
+    /* Interactive Sentences (Separated Paragraphs with Synchronized Hover & Click-to-Read) */
+    .cn-paragraph {
+        font-size: 16px;
+        line-height: 1.9;
+        color: #1E293B;
+        text-align: justify;
+    }
+
+    .en-paragraph {
+        font-family: "Segoe UI", "Calibri", "Microsoft YaHei", sans-serif;
+        font-size: 17px;
+        line-height: 1.88;
+        color: #0F172A;
+        text-align: justify;
+    }
+
+    .sent-span {
+        padding: 2px 4px;
+        border-radius: 5px;
+        cursor: pointer;
+        transition: background 0.16s, box-shadow 0.16s;
+    }
+
+    .sent-span:hover {
+        background: #EFF6FF;
+    }
+
+    .sent-span.active-sent {
+        background: #FEF08A;
+        box-shadow: 0 0 0 2px #FACC15;
+        color: #0F172A;
+    }
+
+    .en-paragraph b, .bilingual-en b {
+        color: #1D4ED8;
+        font-weight: 700;
+        text-decoration: underline;
+        text-decoration-color: #93C5FD;
+        text-underline-offset: 3px;
+        text-decoration-thickness: 2px;
+    }
+
+    /* Clickable Textbook Word Chips inside English Passage */
+    .kw-trigger {
+        background: rgba(59, 130, 246, 0.1);
+        border-bottom: 2px dotted #2563EB;
+        border-radius: 3px;
+        padding: 0 2px;
+        cursor: pointer;
+        transition: background 0.15s;
+    }
+
+    .kw-trigger:hover {
+        background: #DBEAFE;
+    }
+
+    /* Bilingual Sentence-by-Sentence View (Optional Toggle inside Study Mode) */
+    .bilingual-list {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .bilingual-row {
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 10px 14px;
+        background: #F8FAFC;
+        cursor: pointer;
+        transition: all 0.15s;
+    }
+
+    .bilingual-row:hover {
+        border-color: #93C5FD;
+        background: #EFF6FF;
+    }
+
+    .bilingual-row.active-sent {
+        background: #FEF9C3;
+        border-color: #EAB308;
+    }
+
+    .bilingual-cn {
+        font-size: 14.5px;
+        color: #334155;
+        margin-bottom: 4px;
+    }
+
+    .bilingual-en {
+        font-family: "Segoe UI", "Calibri", sans-serif;
+        font-size: 16px;
+        color: #0F172A;
+        line-height: 1.6;
+    }
+
+    /* Vocabulary Cards Grid with IPA & Audio Buttons */
+    .vocab-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 12px;
+        margin-top: 10px;
+    }
+
+    .vocab-card {
+        border: 1px solid var(--border-strong);
+        border-radius: 10px;
+        padding: 12px 14px;
+        background: #F8FAFC;
+        transition: all 0.16s ease;
+        position: relative;
+    }
+
+    .vocab-card:hover {
+        border-color: #93C5FD;
+        background: #FFFFFF;
+        box-shadow: var(--shadow-sm);
+    }
+
+    .vocab-card.playing-card {
+        border-color: #2563EB;
+        background: #EFF6FF;
+        box-shadow: 0 0 0 2px #93C5FD;
+    }
+
+    .vc-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 8px;
+    }
+
+    .vc-word-group {
+        display: flex;
+        align-items: baseline;
+        gap: 6px;
+        flex-wrap: wrap;
+        flex: 1;
+        min-width: 0;
+    }
+
+    .vc-word {
+        font-family: "Segoe UI", "Calibri", sans-serif;
+        font-size: 17px;
+        font-weight: 700;
+        color: #0F172A;
+    }
+
+    .vc-ipa {
+        font-family: "Segoe UI", "Lucida Sans Unicode", "Arial Unicode MS", sans-serif;
+        font-size: 13.5px;
+        color: #0369A1;
+        background: #E0F2FE;
+        padding: 1px 7px;
+        border-radius: 5px;
+        font-weight: 600;
+    }
+
+    .vc-pos {
+        font-size: 12.5px;
+        color: var(--text-muted);
+    }
+
+    .vc-audio-btns {
+        display: flex;
+        gap: 4px;
+        flex-shrink: 0;
+    }
+
+    .speak-btn {
+        border: 1px solid #BFDBFE;
+        background: #FFFFFF;
+        color: #1D4ED8;
+        font-size: 12px;
+        font-weight: 600;
+        padding: 3px 9px;
+        border-radius: 999px;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        font-family: inherit;
+        transition: all 0.14s;
+    }
+
+    .speak-btn:hover {
+        background: #1D4ED8;
+        color: #FFFFFF;
+    }
+
+    .vc-colloc {
+        margin-top: 7px;
+        padding-top: 6px;
+        border-top: 1px dashed #E2E8F0;
+        font-size: 13.5px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 5px;
+    }
+
+    .vc-cn {
+        font-weight: 700;
+        color: #334155;
+    }
+
+    .vc-en {
+        font-family: "Segoe UI", "Calibri", sans-serif;
+        font-weight: 700;
+        color: #1D4ED8;
+    }
+
+    .vc-note {
+        margin-top: 5px;
+        font-size: 12.5px;
+        color: var(--text-secondary);
+        line-height: 1.45;
+    }
+
+    /* Grammar Section */
+    .grammar-list {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        margin-top: 10px;
+    }
+
+    .grammar-box {
+        display: flex;
+        gap: 10px;
+        align-items: flex-start;
+        background: #F8FAFC;
+        border: 1px solid var(--border);
+        border-radius: 9px;
+        padding: 11px 14px;
+        font-size: 14px;
+        line-height: 1.65;
+    }
+
+    .grammar-badge {
+        background: var(--teal);
+        color: #FFFFFF;
+        font-weight: 700;
+        font-size: 12px;
+        width: 22px;
+        height: 22px;
+        border-radius: 6px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        margin-top: 2px;
+    }
+
+    .grammar-box code {
+        font-family: "Segoe UI", "Calibri", sans-serif;
+        font-weight: 700;
+        color: #1E3A8A;
+        background: #EFF6FF;
+        padding: 1px 6px;
+        border-radius: 4px;
+    }
+
+    /* Memory Skeleton Chain */
+    .memory-panel {
+        margin-top: 14px;
+        background: var(--green-soft);
+        border: 1px solid var(--green-border);
+        border-left: 5px solid var(--green);
+        border-radius: 10px;
+        padding: 13px 16px;
+    }
+
+    .memory-heading {
+        font-size: 14px;
+        font-weight: 700;
+        color: #166534;
+        margin-bottom: 6px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+
+    .memory-chain {
+        font-size: 14px;
+        line-height: 1.7;
+        color: #14532D;
+        font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+    }
+
+    /* Practice / Self-Translation Mode */
+    .practice-area {
+        width: 100%;
+        min-height: 140px;
+        border: 1.5px solid var(--border-strong);
+        border-radius: 10px;
+        padding: 12px 14px;
+        font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+        font-size: 15.5px;
+        line-height: 1.65;
+        resize: vertical;
+        outline: none;
+        transition: border-color 0.15s;
+    }
+
+    .practice-area:focus {
+        border-color: var(--primary);
+        box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.12);
+    }
+
+    .hit-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 10px;
+    }
+
+    .hit-chip {
+        font-size: 12.5px;
+        padding: 3px 9px;
+        border-radius: 999px;
+        border: 1px solid var(--border-strong);
+        background: #F8FAFC;
+        color: var(--text-secondary);
+    }
+
+    .hit-chip.matched {
+        background: #DCFCE7;
+        border-color: #86EFAC;
+        color: #166534;
+        font-weight: 700;
+    }
+
+    /* Flashcard Vocab Drill Mode */
+    .drill-toolbar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-bottom: 12px;
+    }
+
+    .masked-text {
+        filter: blur(6px);
+        user-select: none;
+        cursor: pointer;
+        transition: filter 0.18s;
+    }
+
+    .masked-text:hover, .masked-text.revealed {
+        filter: none;
+    }
+
+    /* Floating Word Dictionary Popover */
+    .word-popover {
+        position: fixed;
+        z-index: 100;
+        background: #FFFFFF;
+        border: 1.5px solid #93C5FD;
+        border-radius: 12px;
+        padding: 14px 16px;
+        width: 330px;
+        max-width: calc(100vw - 24px);
+        box-shadow: var(--shadow-lg);
+        display: none;
+    }
+
+    .pop-close {
+        position: absolute;
+        top: 8px;
+        right: 10px;
+        border: none;
+        background: transparent;
+        font-size: 16px;
+        color: var(--text-muted);
+        cursor: pointer;
+    }
+
+    /* Bottom Lesson Pagination */
+    .pager-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-top: 8px;
+    }
+
+    .pager-btn {
+        border: 1px solid var(--border-strong);
+        background: #FFFFFF;
+        color: var(--text-main);
+        font-weight: 600;
+        font-size: 13.5px;
+        padding: 9px 18px;
+        border-radius: 9px;
+        cursor: pointer;
+        font-family: inherit;
+        box-shadow: var(--shadow-sm);
+    }
+
+    .pager-btn:hover:not(:disabled) {
+        border-color: var(--primary);
+        color: var(--primary);
+    }
+
+    .pager-btn:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+    }
+
+    @media (max-width: 900px) {
+        .sidebar {
+            transform: translateX(-100%);
+            transition: transform 0.25s ease;
+        }
+        .sidebar.open {
+            transform: translateX(0);
+        }
+        .main-area {
+            margin-left: 0;
+        }
+        .mobile-menu-btn {
+            display: inline-block;
+        }
+        .vocab-grid {
+            grid-template-columns: 1fr;
+        }
+        .topbar, .audio-bar, .content-wrap {
+            padding-left: 16px;
+            padding-right: 16px;
+        }
+    }
+</style>
+</head>
+<body>
+
+<aside class="sidebar" id="sidebar">
+    <div class="brand-box">
+        <span class="brand-badge">数字英语教材精读器</span>
+        <div class="brand-title">大学英语翻译练习<br>有声音标精讲课堂</div>
+        <div class="progress-wrap">
+            <div class="progress-meta">
+                <span>学习掌握进度</span>
+                <span id="progressText">0 / 10 篇</span>
+            </div>
+            <div class="progress-track">
+                <div class="progress-fill" id="progressFill"></div>
+            </div>
+        </div>
+    </div>
+    <nav class="nav-scroll" id="sidebarNav"></nav>
+</aside>
+
+<div class="main-area">
+    <header class="topbar">
+        <div class="topbar-left">
+            <button class="mobile-menu-btn" onclick="toggleSidebar()">☰ 目录</button>
+            <span class="unit-chip" id="topUnit">Unit 1</span>
+            <h1 class="lesson-heading" id="topTitle">练习 01</h1>
+            <span class="topic-pill" id="topTopic"></span>
+        </div>
+        <div class="topbar-right">
+            <div class="mode-tabs">
+                <button class="mode-tab active" data-mode="study" onclick="setMode('study')">📖 教材精读</button>
+                <button class="mode-tab" data-mode="practice" onclick="setMode('practice')">✍️ 试译自测</button>
+                <button class="mode-tab" data-mode="vocab" onclick="setMode('vocab')">🎧 词汇听记卡</button>
+            </div>
+            <select id="themeSelect" onchange="setTheme(this.value)" style="border:1px solid var(--border-strong);background:var(--card-bg);color:var(--text-secondary);font-size:12.5px;font-weight:600;padding:6px 9px;border-radius:8px;cursor:pointer;font-family:inherit;">
+                <option value="light">🎨 教材蓝白</option>
+                <option value="sepia">📜 纸书护眼</option>
+                <option value="green">🌿 豆沙绿</option>
+            </select>
+            <button class="master-btn" id="masterBtn" onclick="toggleMastered()">○ 标记已掌握</button>
+        </div>
+    </header>
+
+    <div class="audio-bar">
+        <div class="audio-controls">
+            <button class="play-main-btn" id="playAllBtn" onclick="togglePlayPassage()">
+                <span id="playAllIcon">▶</span>
+                <span id="playAllLabel">全文同步跟读</span>
+            </button>
+            <button class="ctrl-btn" onclick="stepSentence(-1)" title="上一句">⏮ 上一句</button>
+            <button class="ctrl-btn" onclick="stepSentence(1)" title="下一句">⏭ 下一句</button>
+            <button class="ctrl-btn" id="loopSentBtn" onclick="toggleLoopSentence()">🔁 单句循环：关</button>
+            <button class="ctrl-btn" id="playVocabSeqBtn" onclick="togglePlayVocabList()">🔊 本篇词汇连播</button>
+        </div>
+        <div class="audio-status">
+            <span id="nowPlayingLabel">点击英文句子或词汇喇叭即可点读发音</span>
+            <div class="speed-group">
+                <span style="padding-left:4px;color:#64748B;">语速</span>
+                <button class="speed-btn" data-rate="0.8" onclick="setSpeed(0.8)">0.8x</button>
+                <button class="speed-btn active" data-rate="1.0" onclick="setSpeed(1.0)">1.0x</button>
+                <button class="speed-btn" data-rate="1.2" onclick="setSpeed(1.2)">1.2x</button>
+            </div>
+        </div>
+    </div>
+
+    <main class="content-wrap" id="mainContent"></main>
+</div>
+
+<!-- Floating Textbook Word Dictionary Popover -->
+<div class="word-popover" id="wordPopover">
+    <button class="pop-close" onclick="closePopover()">✕</button>
+    <div id="popoverBody"></div>
+</div>
+
+<script>
+const PASSAGES = [{"id": "01", "unit": "Unit 1", "unit_topic": "理财观念与财商素养", "title": "勤劳节俭与个人理财", "sentences": [["勤劳节俭（frugality）是中华民族的传统美德。", "<b>Diligence and frugality</b> are traditional Chinese virtues."], ["小时候，父母为我树立了榜样。", "My parents <b>set an example to</b> me when I was young."], ["他们每月初会做财务规划，确保本月收入足以支付家用开支，同时还能攒一些钱，以备不时之需。", "At the beginning of each month, they would plan their finances to ensure that their income of this month could <b>cover the household bills</b>, while at the same time, they could <b>keep some savings for a rainy day</b>."], ["为此，他们很少买不必要的东西。", "For this reason, they rarely spent money on unnecessary things."], ["在他们的指导下，我学会了记账，试着估算自己的日常花费。", "<b>Under their guidance</b>, I learned to <b>keep accounts</b> and tried to <b>reckon</b> daily expenditures."], ["现在，我也能妥善打理个人财务了。", "Now, I am able to <b>look after my personal finances</b>."]], "vocab": [{"word": "diligence", "ipa": "/ˈdɪlɪdʒəns/", "pos": "n. 勤奋，勤勉", "cn": "勤劳节俭", "en": "diligence and frugality", "note": "双抽象名词并列作主语，谓语动词用复数 are"}, {"word": "frugality", "ipa": "/fruːˈɡæləti/", "pos": "n. 节俭，俭朴", "cn": "传统美德", "en": "traditional Chinese virtues", "note": "形容词 frugal /ˈfruːɡl/；virtue /ˈvɜːrtʃuː/ 指道德美德"}, {"word": "example", "ipa": "/ɪɡˈzæmpl/", "pos": "n. 榜样，范例", "cn": "为某人树立榜样", "en": "set an example to sb.", "note": "高频搭配 set an example to / for sb.，勿漏冠词 an"}, {"word": "finances", "ipa": "/ˈfaɪnænsɪz/", "pos": "n. [复] 财务状况，资金", "cn": "做财务规划", "en": "plan one's finances", "note": "复数 finances 特指“个人/家庭收支与财务管理”"}, {"word": "household", "ipa": "/ˈhaʊshoʊld/", "pos": "adj. 家用的 n. 家庭", "cn": "足以支付家用开支", "en": "cover the household bills", "note": "cover 熟词生义，表“足够支付、涵盖费用”"}, {"word": "savings", "ipa": "/ˈseɪvɪŋz/", "pos": "n. [复] 积蓄，存款", "cn": "攒钱以备不时之需", "en": "keep some savings for a rainy day", "note": "习语 for a rainy day 喻指“未雨绸缪、以防急需”"}, {"word": "guidance", "ipa": "/ˈɡaɪdns/", "pos": "n. 指导，引导", "cn": "在……指导下 / 记账", "en": "under their guidance / keep accounts", "note": "keep accounts（复数）固定表“记账”"}, {"word": "reckon", "ipa": "/ˈrekən/", "pos": "v. 估算，测算", "cn": "估算日常花费", "en": "reckon daily expenditures", "note": "expenditure /ɪkˈspendɪtʃər/ n. 支出、花费（正式用语）"}], "grammar": [["过去习惯动作的表达", "“每月初会做财务规划”回忆童年父母的常规做法，译文未用单纯一般过去时，而用 <code>would plan their finances</code>，地道传递“过去习惯性、规律性做某事”的语感。"], ["长句分层与并列宾语从句", "第三句包含两层目的，译文以不定式 <code>to ensure that...</code> 统领，内部用过渡词 <code>while at the same time</code>（与此同时）衔接两个 <code>could...</code> 分句，层次清晰不拖沓。"], ["动词具体化与省译技巧", "“足以支付”不直译为 <code>be enough to pay</code>，仅用一词 <code>cover</code> 精准传达；“妥善打理”省去生硬副词，直接用短语动词 <code>look after</code> 概括。"]], "memory": "【美德开篇】Diligence and frugality are... ➔ 【父母榜样与月初规划】set an example... / At the beginning of..., would plan... to ensure... cover..., while... keep some savings for a rainy day ➔ 【节俭行为】For this reason, rarely spent... ➔ 【我的成长】Under their guidance, learned to keep accounts & reckon... / Now, able to look after..."}, {"id": "02", "unit": "Unit 1", "unit_topic": "理财观念与财商素养", "title": "财商定义与金融风险防范", "sentences": [["财商是指个人理解和管理财务资源的能力，包括预算制定、储蓄、投资及债务管理等方面。", "<b>Financial literacy</b> refers to an individual’s ability to understand and manage financial resources, including <b>budgeting</b>, saving, investing, and debt management."], ["高财商有助于做出明智的金融决策，避免过度负债，并实现长期财务目标。", "High financial literacy helps people <b>make informed decisions</b>, avoid <b>excessive debt</b>, and achieve long-term financial goals."], ["财商较低的人群更容易陷入经济困境，例如冲动消费或轻信高风险投资。", "Those with poor financial literacy are more likely to face economic difficulties, such as <b>impulsive spending</b> or <b>falling for high-risk investments</b>."], ["学校和社会应加强财商教育，尤其在数字化支付普及的当下，年轻人更需掌握基本的财务风险防范技能。", "Schools and society should enhance financial education, especially <b>in the era of digital payments</b>, as young people need to master basic skills to <b>mitigate</b> financial risks."]], "vocab": [{"word": "literacy", "ipa": "/ˈlɪtərəsi/", "pos": "n. 素养；读写能力", "cn": "财商（金融素养）", "en": "financial literacy", "note": "常构成“领域+素养”，如 digital literacy 数字素养"}, {"word": "budgeting", "ipa": "/ˈbʌdʒɪtɪŋ/", "pos": "n. 预算制定", "cn": "预算制定", "en": "budgeting, saving, investing", "note": "动名词化，与 saving, investing 构成工整并列"}, {"word": "informed", "ipa": "/ɪnˈfɔːrmd/", "pos": "adj. 明智的；有根据的", "cn": "做出明智的决策", "en": "make informed decisions", "note": "指“基于充分信息而理性的”，地道程度远胜 wise"}, {"word": "excessive", "ipa": "/ɪkˈsesɪv/", "pos": "adj. 过度的，过多的", "cn": "过度负债", "en": "excessive debt", "note": "注意 debt /det/ 中字母 b 不发音！"}, {"word": "impulsive", "ipa": "/ɪmˈpʌlsɪv/", "pos": "adj. 冲动的", "cn": "冲动消费", "en": "impulsive spending", "note": "名词 impulse /ˈɪmpʌls/，亦可译为 impulse buying"}, {"word": "investment", "ipa": "/ɪnˈvestmənt/", "pos": "n. 投资", "cn": "轻信高风险投资", "en": "fall for high-risk investments", "note": "fall for 为地道短语，表“轻信、上当受骗”"}, {"word": "era", "ipa": "/ˈɪrə/", "pos": "n. 时代，纪元", "cn": "在数字化支付普及的当下", "en": "in the era of digital payments", "note": "化繁为简省译“普及”，意译为“在数字支付时代”"}, {"word": "mitigate", "ipa": "/ˈmɪtɪɡeɪt/", "pos": "v. 减轻，缓和，降低", "cn": "防范 / 降低财务风险", "en": "mitigate financial risks", "note": "四六级高分核心动词，常搭配 risks / shortage / crisis"}], "grammar": [["下定义与列举标准句式", "“A 是指……的能力，包括……等方面”译为 <code>A refers to an individual's ability to..., including...</code>；列举项统一为动名词/名词结构，果断省译汉语虚词“等方面”。"], ["三动词平行结构", "“有助于做出……、避免……，并实现……”采用 <code>helps people V1, V2, and V3</code>（<code>make..., avoid..., and achieve...</code>），共用一个 <code>helps people</code>，节奏紧凑有力。"], ["特定人群译法与隐性因果显化", "“……较低的人群”用万能结构 <code>Those with poor...</code>；末句后半段解释“为何当下更需加强教育”，增补连词 <code>as</code> 显化因果逻辑。"]], "memory": "【定义列举】Financial literacy refers to..., including... ➔ 【高财商益处】High... helps people make..., avoid..., and achieve... ➔ 【低财商风险】Those with poor... are more likely to face..., such as... or falling for... ➔ 【教育呼吁】Schools and society should enhance..., especially in the era of..., as... to mitigate..."}, {"id": "03", "unit": "Unit 2", "unit_topic": "文学魅力与深度阅读", "title": "阅读小说的乐趣与人生启迪", "sentences": [["阅读小说总能给我带来无尽的愉悦感和满足感。", "Reading fiction always brings me endless pleasure and satisfaction."], ["无论是中国古典文学还是现当代优秀作品，我都能从中汲取力量。", "Whether they are classical Chinese literature or excellent modern and contemporary works, I can <b>seek strength from</b> them."], ["小说增长了我的见识，让我通过不同人物的视角更全面地观察世界。", "Fiction has <b>broadened my horizons</b> and allowed me to observe the world more comprehensively <b>through the eyes of</b> different characters."], ["有时，在小说中发现的神秘奇境让我惊喜连连；有时，小说中和我有相似经历的人物让我更深入地思考自己的人生。", "Sometimes discovering a mysterious wonderland fills me with amazement, and sometimes the characters who <b>have experiences in common with</b> me help me better <b>reflect on</b> my own life."], ["总而言之，小说对我产生了巨大的影响。", "In a word, fiction has undoubtedly been <b>supremely</b> influential on me."]], "vocab": [{"word": "fiction", "ipa": "/ˈfɪkʃn/", "pos": "n. [U] 小说，虚构文学", "cn": "阅读小说", "en": "reading fiction", "note": "不可数集合名词，统称虚构小说；novel 指单部长篇"}, {"word": "satisfaction", "ipa": "/ˌsætɪsˈfækʃn/", "pos": "n. 满足感，满意", "cn": "无尽的愉悦感和满足感", "en": "endless pleasure and satisfaction", "note": "pleasure /ˈpleʒər/ 与 satisfaction 构成双名词并列"}, {"word": "classical", "ipa": "/ˈklæsɪkl/", "pos": "adj. 古典的，传统的", "cn": "中国古典文学", "en": "classical Chinese literature", "note": "literature /ˈlɪtrətʃər/；区分 classical 古典的 vs. classic 经典的"}, {"word": "contemporary", "ipa": "/kənˈtempəreri/", "pos": "adj. 当代的，现代的", "cn": "现当代优秀作品", "en": "modern and contemporary works", "note": "works 复数指“文学/艺术作品”；seek strength from 汲取力量"}, {"word": "horizons", "ipa": "/həˈraɪznz/", "pos": "n. [复] 眼界，视野", "cn": "增长见识 / 开阔眼界", "en": "broaden my horizons", "note": "broaden /ˈbrɔːdn/ 开阔；horizons 表眼界时习惯用复数"}, {"word": "comprehensively", "ipa": "/ˌkɑːmprɪˈhensɪvli/", "pos": "adv. 全面地，综合地", "cn": "通过不同人物视角全面观察", "en": "observe... comprehensively through the eyes of...", "note": "through the eyes of 比 from the perspective of 更具文学感"}, {"word": "amazement", "ipa": "/əˈmeɪzmənt/", "pos": "n. 惊奇，惊喜", "cn": "神秘奇境让我惊喜连连", "en": "fill me with amazement", "note": "wonderland /ˈwʌndərlænd/ 奇境；have... in common with 有共同点"}, {"word": "supremely", "ipa": "/suːˈpriːmli/", "pos": "adv. 极其，高度地", "cn": "深入思考人生 / 巨大影响", "en": "reflect on life / supremely influential", "note": "reflect /rɪˈflekt/ on 深思反思；influential /ˌɪnfluˈenʃl/ 有影响的"}], "grammar": [["让步状语从句句式", "“无论是 A 还是 B”固定采用 <code>Whether they are A or B, ...</code> 引导让步状语从句，切勿误用只表条件或宾语从句的 <code>if</code>。"], ["无灵主语（物称主语）转换", "两个“有时……让我……”均以事物/动作作主语：动名词短语 <code>discovering a mysterious wonderland</code> + <code>fills me with amazement</code>，以及名词短语 <code>the characters who...</code> + <code>help me better reflect on...</code>。"], ["总结句语气强化", "末句“总而言之”用 <code>In a word,</code> 过渡，增译肯定副词 <code>undoubtedly</code> 并搭配 <code>has been supremely influential on me</code>，增强收尾句表现力。"]], "memory": "【总体感受】Reading fiction always brings me... ➔ 【作品广度】Whether... or..., seek strength from... ➔ 【开阔视野】broadened my horizons & observe... through the eyes of... ➔ 【双重体验】Sometimes discovering... fills me with...; sometimes characters who... help me reflect on... ➔ 【总结】In a word, ... supremely influential on me"}, {"id": "04", "unit": "Unit 2", "unit_topic": "文学魅力与深度阅读", "title": "传统阅读式微与深度阅读危机", "sentences": [["近年来，传统阅读逐渐式微，许多人不再青睐纸质书籍。", "In recent years, traditional reading has gradually <b>declined</b>, with many people abandoning printed books."], ["这一现象主要源于数字技术的普及，手机和电子书的便捷性使碎片化阅读成为主流。", "This phenomenon primarily <b>stems from</b> the widespread use of digital technology, as the convenience of smartphones and e-books has made <b>fragmented reading</b> the norm."], ["此外，快节奏生活导致人们难以静心阅读长篇内容，短视频等娱乐方式进一步分散了注意力。", "Additionally, fast-paced lifestyles <b>leave little room for</b> <b>immersive</b> long-form reading, while entertainment options like short videos further <b>erode attention spans</b>."], ["研究表明，深度阅读能力下降可能影响思维深度与专注力。", "Studies suggest that declining deep-reading abilities may <b>impair critical thinking</b> and concentration."], ["要扭转这一趋势，需倡导阅读价值，并平衡数字化与传统阅读的关系。", "<b>Reversing this trend</b> requires promoting the value of reading and balancing digital and traditional formats."]], "vocab": [{"word": "decline", "ipa": "/dɪˈklaɪn/", "pos": "v. 衰退，下降，式微", "cn": "逐渐式微 / 不再青睐纸质书", "en": "gradually decline / abandon printed books", "note": "文言词“式微”即衰落，意译为 decline；abandon /əˈbændən/ 弃用"}, {"word": "phenomenon", "ipa": "/fəˈnɑːmɪnən/", "pos": "n. 现象", "cn": "这一现象主要源于", "en": "This phenomenon primarily stems from...", "note": "stem from 源于（同 arise from）；复数 phenomena"}, {"word": "fragmented", "ipa": "/ˈfræɡmentɪd/", "pos": "adj. 碎片化的", "cn": "使碎片化阅读成为主流", "en": "make fragmented reading the norm", "note": "the norm /nɔːrm/ 表“常态、主流标准”，精炼地道"}, {"word": "immersive", "ipa": "/ɪˈmɜːrsɪv/", "pos": "adj. 沉浸式的", "cn": "难以静心阅读长篇内容", "en": "leave little room for immersive long-form reading", "note": "动词 immerse；用 immersive 传神对应汉语“静心投入”"}, {"word": "erode", "ipa": "/ɪˈroʊd/", "pos": "v. 侵蚀，逐渐削弱", "cn": "分散注意力（缩短专注时长）", "en": "erode attention spans", "note": "attention span /spæn/ 指“注意力持续时间”"}, {"word": "impair", "ipa": "/ɪmˈper/", "pos": "v. 损害，削弱", "cn": "影响思维深度", "en": "impair critical thinking", "note": "负面语境下“影响”宜精译为 impair / undermine"}, {"word": "concentration", "ipa": "/ˌkɑːnsnˈtreɪʃn/", "pos": "n. 专注力，专心", "cn": "思维深度与专注力", "en": "critical thinking and concentration", "note": "动词 concentrate on 专心于"}, {"word": "reverse", "ipa": "/rɪˈvɜːrs/", "pos": "v. 扭转，彻底转变", "cn": "扭转趋势 / 阅读形式", "en": "reverse this trend / traditional formats", "note": "format /ˈfɔːrmæt/ 指媒介载体形式，避免重复 reading"}], "grammar": [["with 复合结构消解汉语流水句", "首句两个分句之间无连词，译文用 <code>, with many people abandoning printed books</code> 作伴随状语，避免英文逗号拼接错误，且将“不再青睐”果断译为 <code>abandoning</code>。"], ["否定意义的物称表达", "“快节奏生活导致人们难以……”未套用中式 <code>make people hard to...</code>，而是用 <code>fast-paced lifestyles leave little room for...</code>（几乎没给……留出余地），极富英语思维。"], ["无主目的句转为动名词作主语", "“要扭转这一趋势，需倡导……”无主语，译文将前半句化作动名词主语 <code>Reversing this trend</code>，后接 <code>requires promoting... and balancing...</code>，句架严密。"]], "memory": "【现象】traditional reading has declined, with... abandoning... ➔ 【技术成因】stems from..., as... made fragmented reading the norm ➔ 【社会与娱乐成因】Additionally, fast-paced lifestyles leave little room for..., while... erode attention spans ➔ 【危害】Studies suggest... may impair... ➔ 【对策】Reversing this trend requires promoting... and balancing..."}, {"id": "05", "unit": "Unit 3", "unit_topic": "服饰变迁与文化自信", "title": "改革开放以来的国人衣着变化", "sentences": [["改革开放40多年来，中国人的衣着发生了翻天覆地的变化。", "Over the past 40 years of <b>reform and opening up</b>, the clothing of Chinese people has <b>undergone tremendous changes</b>."], ["国人着装不再只是为了保暖，而更是为了追求舒适、突出个性和美感。", "Chinese people are no longer dressing <b>exclusively</b> for keeping warm, <b>but rather</b> for comfort, personality, and beauty."], ["服装面料也从棉、丝等为数不多的传统天然材质发展到制作精良的高科技面料。", "<b>Fabrics</b> have developed from the few traditional natural materials of cotton and silk to <b>delicately manufactured</b> high-tech fabrics."], ["服装颜色和款式也从单一走向了多元。", "Clothing colors and styles have also changed <b>from being uniform to diverse</b>."], ["这些变化反映出中国经济的发展、消费水平的升级和审美观念的改变。", "These changes <b>are indicative of</b> the growth of China’s economy, the upgrading of consumption levels, and the change of <b>aesthetic concepts</b>."]], "vocab": [{"word": "reform", "ipa": "/rɪˈfɔːrm/", "pos": "n./v. 改革", "cn": "改革开放40多年来", "en": "over the past 40 years of reform and opening up", "note": "国情核心表达，搭配 over the past... 主句必用现在完成时"}, {"word": "tremendous", "ipa": "/trəˈmendəs/", "pos": "adj. 巨大的，翻天覆地的", "cn": "发生翻天覆地的变化", "en": "undergo tremendous changes", "note": "undergo /ˌʌndərˈɡoʊ/ (过去分词 undergone) 经历深刻变化"}, {"word": "exclusively", "ipa": "/ɪkˈskluːsɪvli/", "pos": "adv. 仅仅，专门地", "cn": "不再只是……而更是……", "en": "no longer exclusively for..., but rather for...", "note": "形容词 exclusive；but rather 表否定后的进一步转折"}, {"word": "fabric", "ipa": "/ˈfæbrɪk/", "pos": "n. 织物，服装面料", "cn": "服装面料", "en": "fabrics / natural materials", "note": "特指纺织面料、布料材质，常用复数 fabrics"}, {"word": "delicately", "ipa": "/ˈdelɪkətli/", "pos": "adv. 精良地，精巧地", "cn": "制作精良的高科技面料", "en": "delicately manufactured high-tech fabrics", "note": "manufacture /ˌmænjuˈfæktʃər/ v. 制造，过去分词作定语"}, {"word": "uniform", "ipa": "/ˈjuːnɪfɔːrm/", "pos": "adj. 单一的，千篇一律的", "cn": "从单一走向多元", "en": "change from being uniform to diverse", "note": "diverse /daɪˈvɜːrs/ adj. 多元的、多样的"}, {"word": "indicative", "ipa": "/ɪnˈdɪkətɪv/", "pos": "adj. 表明……的，象征的", "cn": "反映出 / 表明", "en": "be indicative of...", "note": "动词 indicate；be indicative of 高分替换 reflect / show"}, {"word": "aesthetic", "ipa": "/esˈθetɪk/", "pos": "adj. 审美的，美学的", "cn": "消费水平升级 / 审美观念", "en": "upgrading of consumption levels / aesthetic concepts", "note": "文化服饰话题核心高频词，英式亦拼作 anaesthetic 词根同源 aesthetic"}], "grammar": [["时间状语锁定全篇完成时态", "首句 <code>Over the past 40 years...</code> 确立“从过去持续至今的演变”基调，因此首句 <code>has undergone</code> 及后文分述的 <code>have developed</code>、<code>have changed</code> 均统一使用现在完成时。"], ["省译汉语范畴动词（动转名）", "“追求舒适、突出个性和美感”若逐字直译三个动词会非常繁琐，译文省去“追求、突出”，直接以介词 <code>for</code> 统领三个抽象名词 <code>for comfort, personality, and beauty</code>。"], ["名词化排比收束全段", "末句三个宾语统一采用 <code>the + 名词 + of</code> 平行结构（<code>the growth of..., the upgrading of..., and the change of...</code>），节奏对称，书面庄重感强。"]], "memory": "【总括巨变】Over the past 40 years of..., has undergone tremendous changes ➔ 【穿着目的】no longer dressing exclusively for..., but rather for... ➔ 【面料升级】Fabrics have developed from... to delicately manufactured... ➔ 【色彩款式】changed from being uniform to diverse ➔ 【背后折射】are indicative of the growth..., the upgrading..., and the change..."}, {"id": "06", "unit": "Unit 3", "unit_topic": "服饰变迁与文化自信", "title": "传统民族服装的复兴风潮", "sentences": [["近十年来，传统民族服装重新受到热捧，尤其在年轻群体中形成风潮。", "In the past decade, traditional ethnic clothing has <b>regained popularity</b>, especially among young people."], ["这一现象源于多重因素：首先，文化自信的增强促使人们重新审视传统服饰的美学价值；其次，社交媒体上汉服、旗袍等服饰的展示激发了大众兴趣；此外，传统节日和影视作品的推广也起到重要作用。", "This trend <b>stems from</b> multiple factors: firstly, growing <b>cultural confidence</b> has led people to rediscover the <b>aesthetic value</b> of <b>traditional attire</b>; secondly, displays of <i>hanfu</i> and qipao on social media have <b>sparked public interest</b>; additionally, promotions during traditional festivals and in films also play a significant role."], ["这股热潮既是对传统文化的传承，也反映了当代人对个性化表达的追求。", "This trend reflects both the <b>revival</b> of traditional culture and modern individuals' <b>pursuit of personalized expression</b>."]], "vocab": [{"word": "ethnic", "ipa": "/ˈeθnɪk/", "pos": "adj. 民族的，种族的", "cn": "传统民族服装", "en": "traditional ethnic clothing", "note": "ethnic groups 少数民族/族群；注意 th 发清辅音 /θ/"}, {"word": "popularity", "ipa": "/ˌpɑːpjuˈlærəti/", "pos": "n. 流行，受欢迎", "cn": "重新受到热捧", "en": "regain popularity", "note": "regain /rɪˈɡeɪn/ 重新获得，凝练合并“热捧”与“形成风潮”"}, {"word": "confidence", "ipa": "/ˈkɑːnfɪdəns/", "pos": "n. 自信，信心", "cn": "文化自信的增强", "en": "growing cultural confidence", "note": "用分词 growing 作前置定语，比名词化结构更自然轻巧"}, {"word": "attire", "ipa": "/əˈtaɪər/", "pos": "n. [U] 服装，着装(正式)", "cn": "传统服饰的美学价值", "en": "aesthetic value of traditional attire", "note": "与首句 clothing 同义替换；rediscover 重新审视/发现"}, {"word": "spark", "ipa": "/spɑːrk/", "pos": "v. 激发，引发 n. 火花", "cn": "激发大众兴趣", "en": "spark public interest", "note": "汉服旗袍直接用拼音 hanfu and qipao；spark 画面感极强"}, {"word": "significant", "ipa": "/sɪɡˈnɪfɪkənt/", "pos": "adj. 重要的，显著的", "cn": "推广也起到重要作用", "en": "promotions... play a significant role", "note": "promotion /prəˈmoʊʃn/ 推广宣传；significant 优于 important"}, {"word": "revival", "ipa": "/rɪˈvaɪvl/", "pos": "n. 复兴，重新流行", "cn": "对传统文化的传承/复兴", "en": "the revival of traditional culture", "note": "动词 revive /rɪˈvaɪv/ 使复苏、复兴"}, {"word": "pursuit", "ipa": "/pərˈsuːt/", "pos": "n. 追求，追寻", "cn": "对个性化表达的追求", "en": "pursuit of personalized expression", "note": "动词 pursue /pərˈsuː/；personalized /ˈpɜːrsənəlaɪzd/ 个性化的"}], "grammar": [["重复语义整合与回指", "首句“重新受到热捧”与“形成风潮”表意重叠，译文合并精译为 <code>has regained popularity, especially among young people</code>，紧接着下句用 <code>This trend</code> 回指“风潮”，行文干净利落。"], ["冒号与分号统领多维成因", "多原因剖析句采用 <code>This trend stems from multiple factors: firstly, ...; secondly, ...; additionally, ...</code>，一套标点将三个完整分句串联在同一逻辑层级内。"], ["双谓语合并为 both A and B", "末句汉语有“是……”和“反映了……”两个谓语，译文提取公用谓语 <code>reflects</code>，转化为 <code>reflects both the revival of... and modern individuals' pursuit of...</code>，工整凝练。"]], "memory": "【近十年热潮】In the past decade, ... has regained popularity, especially among... ➔ 【多重成因】stems from multiple factors: ① growing cultural confidence... rediscover aesthetic value of traditional attire; ② displays of... sparked public interest; ③ promotions... play a significant role ➔ 【双重反映】reflects both the revival of... and... pursuit of personalized expression"}, {"id": "07", "unit": "Unit 4", "unit_topic": "人工智能与科技变革", "title": "人工智能与智慧城市建设", "sentences": [["近年来，中国人工智能技术保持快速发展势头，有效推动了智慧城市的建设。", "In recent years, China’s AI technology has maintained <b>rapid development momentum</b> and effectively promoted the construction of smart cities."], ["各地智慧城市建设取得了诸多成就，", "Many achievements have been made in the construction of smart cities around the country."], ["智慧政务、智慧医疗、智慧交通、智慧环保等有效缓解了城市扩张带来的资源紧张、交通拥堵、环境恶化等问题，也提升了市民的生活品质和幸福感。", "Smart government, smart medical treatment, smart transportation, smart environmental protection, etc. have effectively <b>mitigated resource shortage, traffic congestion, environmental degradation</b>, and other problems <b>caused by urban expansion</b>, and also improved the quality of life and happiness of citizens."], ["未来将会出现更多人工智能应用场景，助力打造宜居、韧性（resilient）、智慧城市。", "In the future, there will be more <b>AI use cases</b> to help build <b>livable, resilient, and smart cities</b>."]], "vocab": [{"word": "momentum", "ipa": "/moʊˈmentəm/", "pos": "n. 发展势头，动能", "cn": "保持快速发展势头", "en": "maintain rapid development momentum", "note": "政经科技类高频高分词，重音在第二音节 -men-"}, {"word": "achievement", "ipa": "/əˈtʃiːvmənt/", "pos": "n. 成就，成绩", "cn": "取得了诸多成就", "en": "Many achievements have been made", "note": "无主句/地点主语句常转为被动语态"}, {"word": "shortage", "ipa": "/ˈʃɔːrtɪdʒ/", "pos": "n. 短缺，不足", "cn": "有效缓解资源紧张", "en": "effectively mitigate resource shortage", "note": "“资源紧张”指供应短缺，切忌误译为 nervous / tense"}, {"word": "congestion", "ipa": "/kənˈdʒestʃən/", "pos": "n. 拥堵，阻塞", "cn": "交通拥堵", "en": "traffic congestion", "note": "正式书面语，升级替代口语化的 traffic jam"}, {"word": "degradation", "ipa": "/ˌdeɡrəˈdeɪʃn/", "pos": "n. 恶化，退化", "cn": "环境恶化", "en": "environmental degradation", "note": "动词 degrade；与 shortage, congestion 合称城市病三大词块"}, {"word": "expansion", "ipa": "/ɪkˈspænʃn/", "pos": "n. 扩张，扩大", "cn": "城市扩张带来的问题", "en": "problems caused by urban expansion", "note": "urban /ˈɜːrbən/ 城市的；动词 expand"}, {"word": "livable", "ipa": "/ˈlɪvəbl/", "pos": "adj. 宜居的，适居的", "cn": "人工智能应用场景 / 宜居", "en": "AI use cases / livable", "note": "use cases 为地道科技行业词“应用场景”（英式亦拼 liveable）"}, {"word": "resilient", "ipa": "/rɪˈzɪliənt/", "pos": "adj. 有韧性的，抗冲击的", "cn": "打造宜居、韧性、智慧城市", "en": "build livable, resilient, and smart cities", "note": "名词 resilience /rɪˈzɪliəns/ 韧性、恢复力"}], "grammar": [["泛指主语转被动语态", "“各地智慧城市建设取得了诸多成就”中，“建设”本身不能发出“取得”动作，译文转为被动句 <code>Many achievements have been made in... around the country</code>，自然贴切。"], ["多中心词 + 过去分词后置定语", "第三句宾语含多个并列问题且带长定语“城市扩张带来的”，译文先罗列 <code>resource shortage, ..., and other problems</code>，再以 <code>caused by urban expansion</code> 统一后置修饰，避免头重脚轻。"], ["存现句与目的不定式", "“未来将会出现更多……”属典型存现句，用 <code>there will be more AI use cases</code> 表达，“助力打造……”直接用不定式 <code>to help build...</code> 紧跟其后表目的。"]], "memory": "【AI助推】maintained rapid development momentum & promoted... ➔ 【各地成就】Many achievements have been made in... ➔ 【四大应用破除三大城市病】Smart... have mitigated resource shortage, traffic congestion, environmental degradation... caused by urban expansion, and improved... ➔ 【未来愿景】there will be more AI use cases to help build livable, resilient, and smart cities"}, {"id": "08", "unit": "Unit 4", "unit_topic": "人工智能与科技变革", "title": "人工智能带来的机遇与挑战", "sentences": [["人工智能的快速发展为普通人带来诸多机遇与挑战。", "The rapid development of artificial intelligence <b>presents both opportunities and challenges</b> for ordinary people."], ["一方面，AI技术创造了数据分析、智能客服等新兴岗位，为就业市场注入活力；", "On one hand, AI technology has created new job opportunities like <b>data analysis</b> and <b>AI customer service</b>, <b>revitalizing the job market</b>."], ["智能家居等应用也大幅提升了生活便利性。", "Applications such as smart homes have also significantly improved daily convenience."], ["另一方面，部分传统职业面临被取代的风险，劳动者需不断提升数字技能以适应变革。", "On the other hand, some traditional occupations face <b>replacement risks</b>, requiring workers to continuously <b>upgrade</b> their digital skills."], ["公众应客观认识AI的双重影响，既要把握职业转型机遇，也需警惕技术滥用风险。", "The public should objectively understand AI's <b>dual effects</b>: while <b>seizing career transformation opportunities</b>, people must also <b>remain vigilant against</b> technology misuse risks."]], "vocab": [{"word": "present", "ipa": "/prɪˈzent/", "pos": "v. 带来，呈现", "cn": "带来诸多机遇与挑战", "en": "present both opportunities and challenges", "note": "注意发音：作动词读 /prɪˈzent/（重音在后），作名词/形容词读 /ˈpreznt/"}, {"word": "analysis", "ipa": "/əˈnæləsɪs/", "pos": "n. 分析", "cn": "数据分析与智能客服", "en": "data analysis and AI customer service", "note": "动词 analyze /ˈænəlaɪz/；复数 analyses /əˈnæləsiːz/"}, {"word": "revitalize", "ipa": "/ˌriːˈvaɪtəlaɪz/", "pos": "v. 为……注入活力，使复苏", "cn": "为就业市场注入活力", "en": "revitalize the job market", "note": "词根解构 re(重新) + vital(生命力) + ize(使……)，一词抵四字成语"}, {"word": "convenience", "ipa": "/kənˈviːniəns/", "pos": "n. 便利，方便", "cn": "大幅提升了生活便利性", "en": "significantly improve daily convenience", "note": "形容词 convenient；用 daily 灵活对应“日常生活”"}, {"word": "occupation", "ipa": "/ˌɑːkjuˈpeɪʃn/", "pos": "n. 职业，工作", "cn": "传统职业面临被取代风险", "en": "traditional occupations face replacement risks", "note": "replacement /rɪˈpleɪsmənt/ 名词作定语，比被动短语更凝练"}, {"word": "upgrade", "ipa": "/ˌʌpˈɡreɪd/", "pos": "v. 提升，使升级", "cn": "不断提升数字技能", "en": "continuously upgrade digital skills", "note": "作动词重音在后 /ˌʌpˈɡreɪd/，技能更新升级首选词"}, {"word": "dual", "ipa": "/ˈduːəl/", "pos": "adj. 双重的，两面的", "cn": "双重影响 / 职业转型机遇", "en": "AI's dual effects / career transformation", "note": "seize /siːz/ opportunities 把握机遇；transformation 转型"}, {"word": "vigilant", "ipa": "/ˈvɪdʒɪlənt/", "pos": "adj. 警惕的，警觉的", "cn": "警惕技术滥用风险", "en": "remain vigilant against technology misuse risks", "note": "misuse 作名词读 /ˌmɪsˈjuːs/，作动词读 /ˌmɪsˈjuːz/"}], "grammar": [["现在分词作结果状语（高分亮点）", "文中两处后半分句均采用 <code>, doing...</code> 作自然结果状语：<code>, revitalizing the job market</code>（从而激活就业市场）和 <code>, requiring workers to...</code>（这要求劳动者……），句式紧凑高级。"], ["汉语分号长句合理断句", "第二句分号前后主语已切换（“AI技术”与“智能家居等应用”），译文直接拆成两个独立句，符合英语“一句一核心主干”原则。"], ["while 分词结构表达辩证并重", "末句冒号解释“双重影响”，用 <code>while seizing..., people must also remain vigilant against...</code> 替代套路化的 <code>not only... but also...</code>，突出辩证平衡语气。"]], "memory": "【总起双面性】presents both opportunities and challenges ➔ 【一方面：岗位与便利】On one hand, created..., revitalizing... / Applications... improved daily convenience ➔ 【另一方面：替代与升级】On the other hand, face replacement risks, requiring workers to upgrade... ➔ 【理性应对】objectively understand AI's dual effects: while seizing..., remain vigilant against..."}, {"id": "09", "unit": "Unit 6", "unit_topic": "丝路历史与“一带一路”", "title": "丝绸之路明珠——敦煌", "sentences": [["敦煌是丝绸之路上的一颗明珠，其历史可追溯至新石器时代（the Neolithic period）。", "Dunhuang, the <b>pearl</b> on the Silk Road, has a history <b>dating back to</b> the Neolithic period."], ["早在汉朝，丝绸之路经由敦煌，延伸至中亚、南亚、西亚，甚至更远的欧洲和北非。", "As early as the Han Dynasty, the Silk Road <b>stretched</b> from Dunhuang to Central Asia, South Asia, West Asia, and even further to Europe and North Africa."], ["随着丝绸之路的兴盛，敦煌成为贸易枢纽城市，汇聚了大量中外客商。", "<b>With the thriving of</b> the Silk Road, Dunhuang became <b>a trade hub</b> where a large number of Chinese and foreign merchants gathered."], ["为了更好地了解敦煌对陆上丝绸之路的重要性，中国和多个国家合作开展了一系列考古研究。", "In order to <b>gain a clearer picture of</b> the importance of Dunhuang to <b>the overland Silk Road</b>, a series of archeological research have been launched <b>in a joint effort</b> by China and many other countries."]], "vocab": [{"word": "pearl", "ipa": "/pɜːrl/", "pos": "n. 珍珠，明珠", "cn": "丝绸之路上的一颗明珠", "en": "the pearl on the Silk Road", "note": "历史文化名城经典同位语表达"}, {"word": "Neolithic", "ipa": "/ˌniːəˈlɪθɪk/", "pos": "adj. 新石器时代的", "cn": "历史可追溯至新石器时代", "en": "have a history dating back to the Neolithic period", "note": "date back to 无被动语态，作后置定语一律用 dating back to"}, {"word": "dynasty", "ipa": "/ˈdaɪnəsti/", "pos": "n. 朝代，王朝", "cn": "早在汉朝", "en": "as early as the Han Dynasty", "note": "美音 /ˈdaɪnəsti/，英音 /ˈdɪnəsti/；朝代前必加 the"}, {"word": "stretch", "ipa": "/stretʃ/", "pos": "v. 延伸，绵延", "cn": "经由敦煌延伸至……", "en": "stretch from Dunhuang to..., and even further to...", "note": "形象刻画地理交通线路的绵延跨越"}, {"word": "thriving", "ipa": "/ˈθraɪvɪŋ/", "pos": "n. 兴盛，繁荣", "cn": "随着丝绸之路的兴盛", "en": "with the thriving of the Silk Road", "note": "动词 thrive /θraɪv/ 繁荣兴旺；with + 动名词浓缩时间伴随从句"}, {"word": "hub", "ipa": "/hʌb/", "pos": "n. 枢纽，中心节点", "cn": "贸易枢纽城市 / 中外客商", "en": "a trade hub / Chinese and foreign merchants", "note": "hub 已含中心城市之意，无需加 city；merchant /ˈmɜːrtʃənt/ 商人"}, {"word": "overland", "ipa": "/ˈoʊvərlænd/", "pos": "adj. 陆上的，经陆路的", "cn": "更好地了解 / 陆上丝绸之路", "en": "gain a clearer picture of / the overland Silk Road", "note": "对比海上丝绸之路 the Maritime Silk Road"}, {"word": "archeological", "ipa": "/ˌɑːrkiəˈlɑːdʒɪkl/", "pos": "adj. 考古学的", "cn": "合作开展一系列考古研究", "en": "launch archeological research in a joint effort", "note": "亦拼作 archaeological；in a joint effort 联合协作"}], "grammar": [["同位语 + 分词定语合二为一", "首句含两层陈述，译文将“是……一颗明珠”降级为同位语 <code>Dunhuang, the pearl on the Silk Road,</code>，主干谓语定为 <code>has a history dating back to...</code>，一气呵成。"], ["where 定语从句衔接地点与事件", "“成为贸易枢纽城市，汇聚了大量中外客商”中，后半句实为在该地点发生的场景，译文用 <code>a trade hub where a large number of... gathered</code> 定语从句顺畅嫁接。"], ["考场语法避坑提示", "参考译文末句保留了原课件 <code>a series of archeological research have been launched</code>（按复数概念处理）；严格考试阅卷中 <code>research</code> 不可数，建议用 <code>has been launched</code> 或改用复数 <code>archeological studies have...</code>。"]], "memory": "【明珠与渊源】Dunhuang, the pearl on..., has a history dating back to... ➔ 【汉代版图延伸】As early as..., stretched from... to..., and even further to... ➔ 【贸易枢纽】With the thriving of..., became a trade hub where... gathered ➔ 【跨国联合考古】In order to gain a clearer picture of... overland Silk Road, ... launched in a joint effort by..."}, {"id": "10", "unit": "Unit 6", "unit_topic": "丝路历史与“一带一路”", "title": "“一带一路”倡议与大国担当", "sentences": [["“一带一路”倡议自2013年提出以来，已成为重要的国际合作平台。", "Since its proposal in 2013, <b>the Belt and Road Initiative (BRI)</b> has <b>evolved into</b> a vital platform for international cooperation."], ["历史上，丝绸之路促进了东西方贸易与文化交融；如今，这一倡议继承传统，通过基础设施建设与政策沟通，推动沿线国家共同发展。", "Historically, the Silk Road <b>facilitated trade and cultural exchanges</b> between East and West; today, <b>carrying forward this legacy</b>, the BRI promotes shared development among <b>participating countries</b> through <b>infrastructure construction</b> and <b>policy coordination</b>."], ["该倡议不仅改善了发展中国家交通条件，还创造了大量就业机会。", "The initiative has not only improved transportation infrastructure in developing nations but also <b>generated substantial employment opportunities</b>."], ["专家指出，在全球化遭遇挑战的背景下，“一带一路”为世界经济复苏提供了新动力，彰显了中国的大国担当。", "Experts note that <b>amid</b> global challenges to globalization, the BRI provides <b>fresh momentum</b> for world economic recovery, demonstrating China’s role as <b>a responsible major country</b>."]], "vocab": [{"word": "initiative", "ipa": "/ɪˈnɪʃətɪv/", "pos": "n. 倡议，倡议方案", "cn": "“一带一路”倡议", "en": "the Belt and Road Initiative (BRI)", "note": "官方标准译名，首现注缩写 BRI；proposal /prəˈpoʊzl/ 提出"}, {"word": "evolve", "ipa": "/ɪˈvɑːlv/", "pos": "v. 逐步发展，演变", "cn": "发展成为重要合作平台", "en": "evolve into a vital platform", "note": "vital /ˈvaɪtl/ 至关重要的；evolve into 比 become 更具动态感"}, {"word": "facilitate", "ipa": "/fəˈsɪlɪteɪt/", "pos": "v. 促进，推动，使便利", "cn": "促进贸易与文化交融", "en": "facilitate trade and cultural exchanges", "note": "四六级外宣政经类最高频动词之一"}, {"word": "legacy", "ipa": "/ˈleɡəsi/", "pos": "n. 历史传统，遗产", "cn": "继承传统 / 沿线国家", "en": "carry forward this legacy / participating countries", "note": "carry forward 继承发扬；“沿线国家”官方译为 participating countries"}, {"word": "infrastructure", "ipa": "/ˈɪnfrəstrʌktʃər/", "pos": "n. 基础设施", "cn": "基础设施建设", "en": "infrastructure construction", "note": "不可数名词，重音在首音节 in-"}, {"word": "coordination", "ipa": "/koʊˌɔːrdɪˈneɪʃn/", "pos": "n. 协调，沟通对接", "cn": "政策沟通", "en": "policy coordination", "note": "“一带一路”五通核心术语，重在政策协调对接"}, {"word": "substantial", "ipa": "/səbˈstænʃl/", "pos": "adj. 大量的，可观的", "cn": "创造大量就业机会", "en": "generate substantial employment opportunities", "note": "generate + substantial 全面升级基础表达 create many jobs"}, {"word": "amid", "ipa": "/əˈmɪd/", "pos": "prep. 在……背景下/之中", "cn": "在……背景下 / 大国担当", "en": "amid... / China's role as a responsible major country", "note": "amid 一词浓缩“在……背景下”；fresh momentum 新动力"}], "grammar": [["动转名压缩时间状语", "“自2013年提出以来”未用从句 <code>Since it was proposed in 2013</code>，而用介词短语 <code>Since its proposal in 2013</code>，主句配现在完成时 <code>has evolved into...</code>，干练紧凑。"], ["古今对照与分词伴随前置", "以 <code>Historically, ...; today, ...</code> 搭建时空对比框架；将次要动作“继承传统”化作分词状语 <code>carrying forward this legacy,</code> 置于主语前，突出主干谓语 <code>promotes shared development</code>。"], ["介词 amid 与结果分词收尾", "末句宾语从句中，用介词短语 <code>amid global challenges to globalization</code> 简化背景状语，句尾以 <code>, demonstrating...</code> 现在分词短语自然升华主题。"]], "memory": "【提出与定位】Since its proposal in 2013, the BRI has evolved into a vital platform... ➔ 【古今传承】Historically, ... facilitated...; today, carrying forward this legacy, promotes shared development... through... ➔ 【切实成效】has not only improved..., but also generated substantial... ➔ 【世界意义】Experts note that amid..., provides fresh momentum for..., demonstrating China's role as a responsible major country"}];
+
+let currentIdx = 0;
+let currentMode = 'study'; // 'study' | 'practice' | 'vocab'
+let bilingualSplit = false;
+let playbackRate = 1.0;
+let activeSentIdx = -1;
+let isPassagePlaying = false;
+let loopSentence = false;
+let isVocabSeqPlaying = false;
+let vocabMaskMode = 'none'; // 'none' | 'hide_cn' | 'hide_en'
+let vocabScope = 'current'; // 'current' | 'all'
+let practiceShowSkeleton = false;
+let practiceShowAnswer = false;
+let practiceDrafts = JSON.parse(localStorage.getItem('agy_trans_drafts') || '{}');
+let masteredIds = JSON.parse(localStorage.getItem('agy_trans_mastered') || '[]');
+
+const audioEl = new Audio();
+
+function stopAllAudio() {
+    isPassagePlaying = false;
+    isVocabSeqPlaying = false;
+    audioEl.pause();
+    audioEl.onended = null;
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
+    updateAudioButtonsUI();
+    document.querySelectorAll('.playing-card').forEach(el => el.classList.remove('playing-card'));
+}
+
+function fallbackWebSpeech(text, onEndCallback) {
+    if (!window.speechSynthesis) {
+        if (onEndCallback) onEndCallback();
+        return;
+    }
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.lang = 'en-US';
+    utter.rate = playbackRate * 0.95;
+    utter.onend = () => { if (onEndCallback) onEndCallback(); };
+    utter.onerror = () => { if (onEndCallback) onEndCallback(); };
+    window.speechSynthesis.speak(utter);
+}
+
+function playClip(mp3RelPath, fallbackText, labelText, onDone) {
+    audioEl.pause();
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
+    document.getElementById('nowPlayingLabel').textContent = '🔊 正在朗读：' + labelText;
+    audioEl.src = mp3RelPath;
+    audioEl.playbackRate = playbackRate;
+    audioEl.onended = () => {
+        if (onDone) onDone();
+    };
+    audioEl.onerror = () => {
+        fallbackWebSpeech(fallbackText, onDone);
+    };
+    const p = audioEl.play();
+    if (p && p.catch) {
+        p.catch(() => fallbackWebSpeech(fallbackText, onDone));
+    }
+}
+
+function stripHtml(html) {
+    const tmp = document.createElement('div');
+    tmp.innerHTML = html;
+    return tmp.textContent || tmp.innerText || '';
+}
+
+/* Sentence Playback & Synchronized Highlighting */
+function playSentenceAt(sIdx, continueSequence = false) {
+    const p = PASSAGES[currentIdx];
+    if (sIdx < 0 || sIdx >= p.sentences.length) {
+        stopAllAudio();
+        highlightSentence(-1);
+        document.getElementById('nowPlayingLabel').textContent = '全文朗读完毕';
+        return;
+    }
+    isVocabSeqPlaying = false;
+    isPassagePlaying = continueSequence;
+    activeSentIdx = sIdx;
+    highlightSentence(sIdx);
+    updateAudioButtonsUI();
+
+    const enPlain = stripHtml(p.sentences[sIdx][1]);
+    const mp3 = `./translation_audio/s${p.id}_${sIdx + 1}.mp3`;
+    playClip(mp3, enPlain, `第 ${sIdx + 1} / ${p.sentences.length} 句`, () => {
+        if (loopSentence) {
+            playSentenceAt(sIdx, continueSequence);
+        } else if (isPassagePlaying) {
+            playSentenceAt(sIdx + 1, true);
+        } else {
+            updateAudioButtonsUI();
+        }
+    });
+}
+
+function togglePlayPassage() {
+    if (isPassagePlaying) {
+        stopAllAudio();
+        document.getElementById('nowPlayingLabel').textContent = '已暂停';
+    } else {
+        const startIdx = (activeSentIdx >= 0 && activeSentIdx < PASSAGES[currentIdx].sentences.length) ? activeSentIdx : 0;
+        playSentenceAt(startIdx, true);
+    }
+}
+
+function stepSentence(delta) {
+    const p = PASSAGES[currentIdx];
+    let next = activeSentIdx + delta;
+    if (next < 0) next = 0;
+    if (next >= p.sentences.length) next = p.sentences.length - 1;
+    playSentenceAt(next, isPassagePlaying);
+}
+
+function toggleLoopSentence() {
+    loopSentence = !loopSentence;
+    const btn = document.getElementById('loopSentBtn');
+    btn.textContent = loopSentence ? '🔁 单句循环：开' : '🔁 单句循环：关';
+    btn.classList.toggle('active', loopSentence);
+}
+
+function setSpeed(rate) {
+    playbackRate = rate;
+    audioEl.playbackRate = rate;
+    document.querySelectorAll('.speed-btn').forEach(b => {
+        b.classList.toggle('active', parseFloat(b.dataset.rate) === rate);
+    });
+}
+
+function highlightSentence(sIdx) {
+    document.querySelectorAll('[data-sent-idx]').forEach(el => {
+        el.classList.toggle('active-sent', parseInt(el.dataset.sentIdx) === sIdx);
+    });
+}
+
+/* Vocabulary Word & Collocation Audio */
+function findPassageIdxById(pid) {
+    return PASSAGES.findIndex(x => x.id === pid);
+}
+
+function playWordByIdx(pIdx, vIdx, cardId) {
+    const p = PASSAGES[pIdx];
+    const v = p.vocab[vIdx];
+    stopAllAudio();
+    highlightVocabCard(cardId);
+    playClip(`./translation_audio/w${p.id}_${vIdx + 1}.mp3`, v.word, `${v.word} ${v.ipa}`, () => {
+        highlightVocabCard(null);
+    });
+}
+
+function playCollocByIdx(pIdx, vIdx, cardId) {
+    const p = PASSAGES[pIdx];
+    const v = p.vocab[vIdx];
+    stopAllAudio();
+    highlightVocabCard(cardId);
+    const clean = v.en.split(' / ')[0].replace(/\.\.\./g, ' ');
+    playClip(`./translation_audio/c${p.id}_${vIdx + 1}.mp3`, clean, `${clean} (搭配发音)`, () => {
+        highlightVocabCard(null);
+    });
+}
+
+function highlightVocabCard(cardId) {
+    document.querySelectorAll('.playing-card').forEach(el => el.classList.remove('playing-card'));
+    if (cardId) {
+        const el = document.getElementById(cardId);
+        if (el) el.classList.add('playing-card');
+    }
+}
+
+function togglePlayVocabList() {
+    if (isVocabSeqPlaying) {
+        stopAllAudio();
+        document.getElementById('nowPlayingLabel').textContent = '词汇连播已停止';
+        return;
+    }
+    stopAllAudio();
+    isVocabSeqPlaying = true;
+    updateAudioButtonsUI();
+    const p = PASSAGES[currentIdx];
+
+    function playNextWord(i) {
+        if (!isVocabSeqPlaying || i >= p.vocab.length) {
+            stopAllAudio();
+            document.getElementById('nowPlayingLabel').textContent = '本篇重点词汇连播完成';
+            return;
+        }
+        const v = p.vocab[i];
+        const cardId = `vc-${p.id}-${i}`;
+        highlightVocabCard(cardId);
+        const cardEl = document.getElementById(cardId);
+        if (cardEl) cardEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+        playClip(`./translation_audio/w${p.id}_${i + 1}.mp3`, v.word, `${v.word} ${v.ipa}`, () => {
+            if (!isVocabSeqPlaying) return;
+            setTimeout(() => {
+                if (!isVocabSeqPlaying) return;
+                const clean = v.en.split(' / ')[0].replace(/\.\.\./g, ' ');
+                playClip(`./translation_audio/c${p.id}_${i + 1}.mp3`, clean, `${v.word} → ${clean}`, () => {
+                    if (!isVocabSeqPlaying) return;
+                    setTimeout(() => playNextWord(i + 1), 380);
+                });
+            }, 240);
+        });
+    }
+    playNextWord(0);
+}
+
+function updateAudioButtonsUI() {
+    const btn = document.getElementById('playAllBtn');
+    const icon = document.getElementById('playAllIcon');
+    const label = document.getElementById('playAllLabel');
+    btn.classList.toggle('playing', isPassagePlaying);
+    icon.textContent = isPassagePlaying ? '⏸' : '▶';
+    label.textContent = isPassagePlaying ? '暂停全文跟读' : '全文同步跟读';
+
+    const vBtn = document.getElementById('playVocabSeqBtn');
+    vBtn.classList.toggle('active', isVocabSeqPlaying);
+    vBtn.textContent = isVocabSeqPlaying ? '⏹ 停止词汇连播' : '🔊 本篇词汇连播';
+}
+
+/* Decorate English Sentence with Interactive Textbook Word Popovers */
+function decorateKeywords(enHtml, p, pIdx) {
+    let out = enHtml;
+    p.vocab.forEach((v, vIdx) => {
+        const stem = v.word.length > 4 ? v.word.replace(/(ing|ed|s|es)$/i, '') : v.word;
+        const regex = new RegExp(`\\b(${v.word}|${stem}[a-z]*)\\b(?![^<]*>)`, 'i');
+        out = out.replace(regex, (match) => {
+            return `<span class="kw-trigger" onclick="openWordPopover(event, ${pIdx}, ${vIdx})" title="点击查看音标释义并朗读">${match}</span>`;
+        });
+    });
+    return out;
+}
+
+function openWordPopover(evt, pIdx, vIdx) {
+    evt.stopPropagation();
+    const p = PASSAGES[pIdx];
+    const v = p.vocab[vIdx];
+    const pop = document.getElementById('wordPopover');
+    const body = document.getElementById('popoverBody');
+
+    body.innerHTML = `
+        <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;padding-right:18px;">
+            <span style="font-size:19px;font-weight:700;color:#0F172A;font-family:'Segoe UI',sans-serif;">${v.word}</span>
+            <span class="vc-ipa">${v.ipa}</span>
+            <span style="font-size:12.5px;color:#64748B;">${v.pos}</span>
+        </div>
+        <div style="margin-top:8px;display:flex;gap:6px;">
+            <button class="speak-btn" onclick="playWordByIdx(${pIdx}, ${vIdx}, null)">🔊 单词发音</button>
+            <button class="speak-btn" onclick="playCollocByIdx(${pIdx}, ${vIdx}, null)">🔊 搭配发音</button>
+        </div>
+        <div style="margin-top:9px;padding-top:8px;border-top:1px dashed #CBD5E1;font-size:13.5px;">
+            <div style="color:#334155;font-weight:700;">${v.cn}</div>
+            <div style="color:#1D4ED8;font-weight:700;font-family:'Segoe UI',sans-serif;margin-top:2px;">${v.en}</div>
+        </div>
+        <div style="margin-top:6px;font-size:12.5px;color:#475569;line-height:1.45;">💡 ${v.note}</div>
+    `;
+
+    pop.style.display = 'block';
+    const rect = evt.target.getBoundingClientRect();
+    let left = rect.left;
+    let top = rect.bottom + 8;
+    if (left + 340 > window.innerWidth) left = window.innerWidth - 345;
+    if (left < 12) left = 12;
+    if (top + 190 > window.innerHeight) top = rect.top - 195;
+    pop.style.left = left + 'px';
+    pop.style.top = top + 'px';
+
+    playWordByIdx(pIdx, vIdx, null);
+}
+
+function closePopover() {
+    document.getElementById('wordPopover').style.display = 'none';
+}
+
+document.addEventListener('click', (e) => {
+    const pop = document.getElementById('wordPopover');
+    if (pop.style.display === 'block' && !pop.contains(e.target)) {
+        closePopover();
+    }
+});
+
+/* Sidebar & Progress */
+function renderSidebar() {
+    const nav = document.getElementById('sidebarNav');
+    const units = {};
+    PASSAGES.forEach((p, idx) => {
+        if (!units[p.unit]) units[p.unit] = { topic: p.unit_topic, items: [] };
+        units[p.unit].items.push({ p, idx });
+    });
+
+    let html = '';
+    Object.keys(units).forEach(uName => {
+        const group = units[uName];
+        html += `<div class="unit-group">
+            <div class="unit-header"><span>${uName}</span><span style="font-weight:400;opacity:0.8;">${group.topic}</span></div>`;
+        group.items.forEach(({ p, idx }) => {
+            const isAct = idx === currentIdx ? 'active' : '';
+            const isDone = masteredIds.includes(p.id) ? 'mastered' : '';
+            html += `<button class="lesson-btn ${isAct}" onclick="selectPassage(${idx})">
+                <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+                    <span class="lesson-num">${p.id}</span>${p.title}
+                </span>
+                <span class="done-dot ${isDone}">✓</span>
+            </button>`;
+        });
+        html += `</div>`;
+    });
+    nav.innerHTML = html;
+
+    const count = masteredIds.length;
+    document.getElementById('progressText').textContent = `${count} / ${PASSAGES.length} 篇`;
+    document.getElementById('progressFill').style.width = `${(count / PASSAGES.length) * 100}%`;
+}
+
+function selectPassage(idx) {
+    stopAllAudio();
+    closePopover();
+    currentIdx = idx;
+    activeSentIdx = -1;
+    practiceShowAnswer = false;
+    practiceShowSkeleton = false;
+    document.getElementById('sidebar').classList.remove('open');
+    document.getElementById('nowPlayingLabel').textContent = '点击英文句子或词汇喇叭即可点读发音';
+    function setTheme(theme) {
+    document.documentElement.setAttribute('data-theme', theme);
+    localStorage.setItem('agy_trans_theme', theme);
+}
+
+const savedTheme = localStorage.getItem('agy_trans_theme') || 'light';
+document.documentElement.setAttribute('data-theme', savedTheme);
+document.getElementById('themeSelect').value = savedTheme;
+
+renderAll();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function toggleSidebar() {
+    document.getElementById('sidebar').classList.toggle('open');
+}
+
+function setMode(mode) {
+    stopAllAudio();
+    closePopover();
+    currentMode = mode;
+    document.querySelectorAll('.mode-tab').forEach(b => {
+        b.classList.toggle('active', b.dataset.mode === mode);
+    });
+    renderMainContent();
+}
+
+function toggleMastered() {
+    const pid = PASSAGES[currentIdx].id;
+    if (masteredIds.includes(pid)) {
+        masteredIds = masteredIds.filter(x => x !== pid);
+    } else {
+        masteredIds.push(pid);
+    }
+    localStorage.setItem('agy_trans_mastered', JSON.stringify(masteredIds));
+    function setTheme(theme) {
+    document.documentElement.setAttribute('data-theme', theme);
+    localStorage.setItem('agy_trans_theme', theme);
+}
+
+const savedTheme = localStorage.getItem('agy_trans_theme') || 'light';
+document.documentElement.setAttribute('data-theme', savedTheme);
+document.getElementById('themeSelect').value = savedTheme;
+
+renderAll();
+}
+
+function buildVocabCardHtml(p, pIdx, v, vIdx, maskMode) {
+    const cnCls = maskMode === 'hide_cn' ? 'masked-text' : '';
+    const enCls = maskMode === 'hide_en' ? 'masked-text' : '';
+    const cardId = `vc-${p.id}-${vIdx}`;
+    return `
+    <div class="vocab-card" id="${cardId}">
+        <div class="vc-head">
+            <div class="vc-word-group ${enCls}" onclick="this.classList.toggle('revealed')">
+                <span class="vc-word">${v.word}</span>
+                <span class="vc-ipa">${v.ipa}</span>
+                <span class="vc-pos ${cnCls}">${v.pos}</span>
+            </div>
+            <div class="vc-audio-btns">
+                <button class="speak-btn" onclick="playWordByIdx(${pIdx}, ${vIdx}, '${cardId}')">🔊 单词</button>
+                <button class="speak-btn" onclick="playCollocByIdx(${pIdx}, ${vIdx}, '${cardId}')">🔊 搭配</button>
+            </div>
+        </div>
+        <div class="vc-colloc">
+            <span class="vc-cn ${cnCls}" onclick="this.classList.toggle('revealed')">${v.cn}</span>
+            <span style="color:#94A3B8;">→</span>
+            <span class="vc-en ${enCls}" onclick="this.classList.toggle('revealed')">${v.en}</span>
+        </div>
+        <div class="vc-note">${v.note}</div>
+    </div>`;
+}
+
+function renderStudyMode(p) {
+    let readingSection = '';
+    if (!bilingualSplit) {
+        const cnSpans = p.sentences.map((s, i) =>
+            `<span class="sent-span" data-sent-idx="${i}" onclick="playSentenceAt(${i}, false)" title="点击朗读对应英文句">${s[0]}</span>`
+        ).join('');
+        const enSpans = p.sentences.map((s, i) =>
+            `<span class="sent-span" data-sent-idx="${i}" onclick="playSentenceAt(${i}, false)" title="点击点读本句">${decorateKeywords(s[1], p, currentIdx)}</span>`
+        ).join(' ');
+
+        readingSection = `
+        <section class="section-card cn-section">
+            <div class="card-header">
+                <div class="card-title">📘 一、中文原文 <span class="card-hint">（原文与译文独立分段；点击任意中文句可联动定位并朗读对应英文句）</span></div>
+                <button class="ctrl-btn" onclick="bilingualSplit=true;renderMainContent();">切换逐句对照视图</button>
+            </div>
+            <div class="cn-paragraph">${cnSpans}</div>
+        </section>
+
+        <section class="section-card en-section">
+            <div class="card-header">
+                <div class="card-title">📗 二、英文参考译文 <span class="card-hint">（点击句子即刻点读；点击带点划线重点词弹出音标词卡）</span></div>
+                <button class="speak-btn" onclick="togglePlayPassage()">▶ 朗读整段</button>
+            </div>
+            <div class="en-paragraph">${enSpans}</div>
+        </section>`;
+    } else {
+        const rows = p.sentences.map((s, i) => `
+            <div class="bilingual-row" data-sent-idx="${i}" onclick="playSentenceAt(${i}, false)">
+                <div class="bilingual-cn"><span style="font-weight:700;color:#1D4ED8;margin-right:6px;">[句 ${i + 1} 🔊]</span>${s[0]}</div>
+                <div class="bilingual-en">${decorateKeywords(s[1], p, currentIdx)}</div>
+            </div>
+        `).join('');
+        readingSection = `
+        <section class="section-card en-section">
+            <div class="card-header">
+                <div class="card-title">📘📗 逐句精读点读视图 <span class="card-hint">（点击任意句卡播放标准朗读，点击重点词查看音标）</span></div>
+                <button class="ctrl-btn" onclick="bilingualSplit=false;renderMainContent();">返回原文/译文分段视图</button>
+            </div>
+            <div class="bilingual-list">${rows}</div>
+        </section>`;
+    }
+
+    const vocabCards = p.vocab.map((v, i) => buildVocabCardHtml(p, currentIdx, v, i, 'none')).join('');
+    const grammarItems = p.grammar.map((g, i) => `
+        <div class="grammar-box">
+            <span class="grammar-badge">${i + 1}</span>
+            <div><strong style="color:#0F172A;">${g[0]}：</strong><span style="color:#334155;">${g[1]}</span></div>
+        </div>
+    `).join('');
+
+    return `
+        ${readingSection}
+        <section class="section-card analysis-card">
+            <div class="card-header">
+                <div class="card-title">🎯 三、重难点词汇（音标 + 有声点读）、句法拆解与背诵指南</div>
+                <button class="speak-btn" onclick="togglePlayVocabList()">🔊 连播本篇 8 个核心词</button>
+            </div>
+
+            <div style="font-size:14px;font-weight:700;color:#1E293B;">1. 重难点核心词汇音标与地道搭配</div>
+            <div class="vocab-grid">${vocabCards}</div>
+
+            <div style="font-size:14px;font-weight:700;color:#1E293B;margin-top:18px;">2. 重点句法结构与翻译技巧拆解</div>
+            <div class="grammar-list">${grammarItems}</div>
+
+            <div class="memory-panel">
+                <div class="memory-heading">
+                    <span>3. 篇章行文逻辑与速记骨架（看着上方中文原文，按此骨架快速复述整段）</span>
+                </div>
+                <div class="memory-chain">${p.memory}</div>
+            </div>
+        </section>
+    `;
+}
+
+function renderPracticeMode(p) {
+    const cnFull = p.sentences.map(s => s[0]).join('');
+    const enFull = p.sentences.map(s => s[1]).join(' ');
+    const draft = practiceDrafts[p.id] || '';
+    const lowerDraft = draft.toLowerCase();
+
+    const chips = p.vocab.map(v => {
+        const hit = lowerDraft.includes(v.word.toLowerCase());
+        return `<span class="hit-chip ${hit ? 'matched' : ''}">${hit ? '✓' : '○'} ${v.cn} (${practiceShowAnswer || hit ? v.word : '???'})</span>`;
+    }).join('');
+
+    return `
+        <section class="section-card cn-section">
+            <div class="card-header">
+                <div class="card-title">✍️ 汉译英实战自测 · 中文题目</div>
+                <div style="display:flex;gap:8px;">
+                    <button class="ctrl-btn ${practiceShowSkeleton ? 'active' : ''}" onclick="practiceShowSkeleton=!practiceShowSkeleton;renderMainContent();">
+                        ${practiceShowSkeleton ? '隐藏骨架提示' : '💡 查看句式骨架提示'}
+                    </button>
+                    <button class="ctrl-btn ${practiceShowAnswer ? 'active' : ''}" onclick="practiceShowAnswer=!practiceShowAnswer;renderMainContent();">
+                        ${practiceShowAnswer ? '🙈 隐藏参考译文' : '👀 揭晓参考译文'}
+                    </button>
+                </div>
+            </div>
+            <div class="cn-paragraph">${cnFull}</div>
+            ${practiceShowSkeleton ? `<div class="memory-panel" style="margin-top:12px;"><div class="memory-heading">💡 篇章速记骨架提示</div><div class="memory-chain">${p.memory}</div></div>` : ''}
+        </section>
+
+        <section class="section-card">
+            <div class="card-header">
+                <div class="card-title">📝 我的试译草稿区 <span class="card-hint">（输入英文译文自动保存，并实时检测本篇核心采分词命中情况）</span></div>
+                <button class="ctrl-btn" onclick="clearDraft('${p.id}')">清空重写</button>
+            </div>
+            <textarea class="practice-area" placeholder="请看着上方中文原文在此输入你的英文翻译……" oninput="onDraftInput('${p.id}', this.value)">${draft}</textarea>
+            <div style="margin-top:10px;font-size:12.5px;color:#475569;font-weight:600;">核心重难点词汇命中检测：</div>
+            <div class="hit-chips" id="hitChipsBox">${chips}</div>
+        </section>
+
+        ${practiceShowAnswer ? `
+        <section class="section-card en-section">
+            <div class="card-header">
+                <div class="card-title">📗 标准参考译文对照</div>
+                <button class="speak-btn" onclick="togglePlayPassage()">🔊 听标准译文朗读</button>
+            </div>
+            <div class="en-paragraph">${enFull}</div>
+        </section>` : ''}
+    `;
+}
+
+function onDraftInput(pid, val) {
+    practiceDrafts[pid] = val;
+    localStorage.setItem('agy_trans_drafts', JSON.stringify(practiceDrafts));
+    const p = PASSAGES[currentIdx];
+    const lowerDraft = val.toLowerCase();
+    const box = document.getElementById('hitChipsBox');
+    if (box) {
+        box.innerHTML = p.vocab.map(v => {
+            const hit = lowerDraft.includes(v.word.toLowerCase());
+            return `<span class="hit-chip ${hit ? 'matched' : ''}">${hit ? '✓' : '○'} ${v.cn} (${practiceShowAnswer || hit ? v.word : '???'})</span>`;
+        }).join('');
+    }
+}
+
+function clearDraft(pid) {
+    practiceDrafts[pid] = '';
+    localStorage.setItem('agy_trans_drafts', JSON.stringify(practiceDrafts));
+    renderMainContent();
+}
+
+function renderVocabMode(p) {
+    const list = vocabScope === 'current'
+        ? p.vocab.map((v, idx) => ({ p, pIdx: currentIdx, v, idx }))
+        : PASSAGES.flatMap((ps, pIdx) => ps.vocab.map((v, idx) => ({ p: ps, pIdx, v, idx })));
+
+    const cards = list.map(item => buildVocabCardHtml(item.p, item.pIdx, item.v, item.idx, vocabMaskMode)).join('');
+
+    return `
+        <section class="section-card analysis-card">
+            <div class="drill-toolbar">
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                    <button class="ctrl-btn ${vocabScope === 'current' ? 'active' : ''}" onclick="vocabScope='current';renderMainContent();">本篇核心词 (8)</button>
+                    <button class="ctrl-btn ${vocabScope === 'all' ? 'active' : ''}" onclick="vocabScope='all';renderMainContent();">全册重难点词总表 (80)</button>
+                </div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                    <button class="ctrl-btn ${vocabMaskMode === 'none' ? 'active' : ''}" onclick="vocabMaskMode='none';renderMainContent();">完整显示</button>
+                    <button class="ctrl-btn ${vocabMaskMode === 'hide_cn' ? 'active' : ''}" onclick="vocabMaskMode='hide_cn';renderMainContent();">遮住中文忆释义</button>
+                    <button class="ctrl-btn ${vocabMaskMode === 'hide_en' ? 'active' : ''}" onclick="vocabMaskMode='hide_en';renderMainContent();">遮住英文默表达</button>
+                </div>
+            </div>
+            <div style="font-size:12.5px;color:#64748B;margin-bottom:8px;">提示：遮挡模式下，点击模糊文字可单独揭晓核对；点击 🔊 即可听单词与短语标准美音。</div>
+            <div class="vocab-grid">${cards}</div>
+        </section>
+    `;
+}
+
+function renderMainContent() {
+    const p = PASSAGES[currentIdx];
+    const main = document.getElementById('mainContent');
+    let bodyHtml = '';
+    if (currentMode === 'study') bodyHtml = renderStudyMode(p);
+    else if (currentMode === 'practice') bodyHtml = renderPracticeMode(p);
+    else bodyHtml = renderVocabMode(p);
+
+    const prevDisabled = currentIdx === 0 ? 'disabled' : '';
+    const nextDisabled = currentIdx === PASSAGES.length - 1 ? 'disabled' : '';
+    const prevTitle = currentIdx > 0 ? `上一篇：${PASSAGES[currentIdx - 1].title}` : '已是第一篇';
+    const nextTitle = currentIdx < PASSAGES.length - 1 ? `下一篇：${PASSAGES[currentIdx + 1].title}` : '已是最后一篇';
+
+    main.innerHTML = bodyHtml + `
+        <div class="pager-row">
+            <button class="pager-btn" ${prevDisabled} onclick="selectPassage(${currentIdx - 1})">← ${prevTitle}</button>
+            <span style="font-size:13px;color:#64748B;">第 ${currentIdx + 1} / ${PASSAGES.length} 篇</span>
+            <button class="pager-btn" ${nextDisabled} onclick="selectPassage(${currentIdx + 1})">${nextTitle} →</button>
+        </div>
+    `;
+}
+
+function renderAll() {
+    const p = PASSAGES[currentIdx];
+    document.getElementById('topUnit').textContent = p.unit;
+    document.getElementById('topTitle').textContent = `练习 ${p.id}：${p.title}`;
+    document.getElementById('topTopic').textContent = `主题：${p.unit_topic}`;
+
+    const isDone = masteredIds.includes(p.id);
+    const mBtn = document.getElementById('masterBtn');
+    mBtn.classList.toggle('mastered', isDone);
+    mBtn.textContent = isDone ? '✓ 已掌握本篇' : '○ 标记已掌握';
+
+    renderSidebar();
+    renderMainContent();
+}
+
+function setTheme(theme) {
+    document.documentElement.setAttribute('data-theme', theme);
+    localStorage.setItem('agy_trans_theme', theme);
+}
+
+const savedTheme = localStorage.getItem('agy_trans_theme') || 'light';
+document.documentElement.setAttribute('data-theme', savedTheme);
+document.getElementById('themeSelect').value = savedTheme;
+
+renderAll();
+</script>
+</body>
+</html>
