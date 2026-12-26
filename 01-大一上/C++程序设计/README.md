@@ -6,7 +6,7 @@
 
 ![Term](https://img.shields.io/badge/Term-Year1--Term1-0F172A?style=flat-square&labelColor=0284C7)
 ![Type](https://img.shields.io/badge/Credits-4.0-0F172A?style=flat-square&labelColor=0369A1)
-![Files](https://img.shields.io/badge/Files-213-0F172A?style=flat-square&labelColor=1D4ED8)
+![Files](https://img.shields.io/badge/Files-221-0F172A?style=flat-square&labelColor=1D4ED8)
 
 [返回 01-大一上](../README.md) · [返回仓库首页](../../README.md)
 
@@ -14,7 +14,7 @@
 
 ---
 
-**快速跳转**：[`01-课件讲义`](./01-%E8%AF%BE%E4%BB%B6%E8%AE%B2%E4%B9%89/)（17） · [`02-历年真题`](./02-%E5%8E%86%E5%B9%B4%E7%9C%9F%E9%A2%98/)（59） · [`03-笔记与习题`](./03-%E7%AC%94%E8%AE%B0%E4%B8%8E%E4%B9%A0%E9%A2%98/)（12） · [`04-实验与代码`](./04-%E5%AE%9E%E9%AA%8C%E4%B8%8E%E4%BB%A3%E7%A0%81/)（125）
+**快速跳转**：[`01-课件讲义`](./01-%E8%AF%BE%E4%BB%B6%E8%AE%B2%E4%B9%89/)（17） · [`02-历年真题`](./02-%E5%8E%86%E5%B9%B4%E7%9C%9F%E9%A2%98/)（59） · [`03-笔记与习题`](./03-%E7%AC%94%E8%AE%B0%E4%B8%8E%E4%B9%A0%E9%A2%98/)（13） · [`04-实验与代码`](./04-%E5%AE%9E%E9%AA%8C%E4%B8%8E%E4%BB%A3%E7%A0%81/)（132）
 
 ## 超大文件直链（> 45 MB · GitHub Releases）
 
@@ -45,6 +45,8 @@
 
 ### 03-笔记与习题（复习笔记与题解）
 
+[2026年_数据结构与程序设计期中练习（26颜佳老师）.pdf](./03-%E7%AC%94%E8%AE%B0%E4%B8%8E%E4%B9%A0%E9%A2%98/2026%E5%B9%B4_%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%A8%8B%E5%BA%8F%E8%AE%BE%E8%AE%A1%E6%9C%9F%E4%B8%AD%E7%BB%83%E4%B9%A0%EF%BC%8826%E9%A2%9C%E4%BD%B3%E8%80%81%E5%B8%88%EF%BC%89.pdf)（2026–2027 学年上学期，题目版）
+
 - 📁 **[个人贡献/](./03-%E7%AC%94%E8%AE%B0%E4%B8%8E%E4%B9%A0%E9%A2%98/%E4%B8%AA%E4%BA%BA%E8%B4%A1%E7%8C%AE/)**（2 项）
 - 📄 [1_C++题目.rar](./03-%E7%AC%94%E8%AE%B0%E4%B8%8E%E4%B9%A0%E9%A2%98/1_C%2B%2B%E9%A2%98%E7%9B%AE.rar)（33 KB）
 - 📄 [2015年武汉大学C语言程序设计考试复习资料.pdf](./03-%E7%AC%94%E8%AE%B0%E4%B8%8E%E4%B9%A0%E9%A2%98/2015%E5%B9%B4%E6%AD%A6%E6%B1%89%E5%A4%A7%E5%AD%A6C%E8%AF%AD%E8%A8%80%E7%A8%8B%E5%BA%8F%E8%AE%BE%E8%AE%A1%E8%80%83%E8%AF%95%E5%A4%8D%E4%B9%A0%E8%B5%84%E6%96%99.pdf)（3.3 MB）
@@ -58,6 +60,8 @@
 - 📄 [c++ppt重点.docx](./03-%E7%AC%94%E8%AE%B0%E4%B8%8E%E4%B9%A0%E9%A2%98/c%2B%2Bppt%E9%87%8D%E7%82%B9.docx)（0.4 MB）
 
 ### 04-实验与代码（实验报告与代码）
+
+[2026年_数据结构与程序设计（26颜佳老师）](./04-%E5%AE%9E%E9%AA%8C%E4%B8%8E%E4%BB%A3%E7%A0%81/2026%E5%B9%B4_%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%A8%8B%E5%BA%8F%E8%AE%BE%E8%AE%A1%EF%BC%8826%E9%A2%9C%E4%BD%B3%E8%80%81%E5%B8%88%EF%BC%89/)（实验一至六） · [上机参考代码 ZIP](./04-%E5%AE%9E%E9%AA%8C%E4%B8%8E%E4%BB%A3%E7%A0%81/2026%E5%B9%B4_%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E4%B8%8E%E7%A8%8B%E5%BA%8F%E8%AE%BE%E8%AE%A1%EF%BC%8826%E9%A2%9C%E4%BD%B3%E8%80%81%E5%B8%88%EF%BC%89/2026%E5%B9%B4_%E4%B8%8A%E6%9C%BA%E5%8F%82%E8%80%83%E4%BB%A3%E7%A0%81%EF%BC%88relie-%EF%BC%89.zip)（第二至七次上机，共 51 份独立 C++ 源文件）
 
 - 📁 **[Property-Information-Management-System-master/](./04-%E5%AE%9E%E9%AA%8C%E4%B8%8E%E4%BB%A3%E7%A0%81/Property-Information-Management-System-master/)**（120 项）
 - 📁 **[wweiyi面向对象实验/](./04-%E5%AE%9E%E9%AA%8C%E4%B8%8E%E4%BB%A3%E7%A0%81/wweiyi%E9%9D%A2%E5%90%91%E5%AF%B9%E8%B1%A1%E5%AE%9E%E9%AA%8C/)**（3 项）
