@@ -7,8 +7,9 @@
 **武汉大学电子信息学院本科课程共享资料库**
 
 <p>
-  <a href="https://whu-eis-courseware.pages.dev/"><img src="https://img.shields.io/badge/在线资料站-国内极速主站-10B981?style=for-the-badge&logo=cloudflarepages&logoColor=white" alt="国内极速主站" /></a>
-  <a href="https://wensikai439.github.io/whu-eis-open-source/"><img src="https://img.shields.io/badge/备用站-GitHub_Pages-FF5C8A?style=for-the-badge&logo=githubpages&logoColor=white" alt="GitHub Pages" /></a>
+  <a href="https://189324.xyz/"><img src="https://img.shields.io/badge/在线资料站-189324.xyz_国内加速主站-10B981?style=for-the-badge&logo=alibabacloud&logoColor=white" alt="189324.xyz 国内加速主站" /></a>
+  <a href="https://whu-eis-courseware.pages.dev/"><img src="https://img.shields.io/badge/备用站1-Cloudflare_Pages-F38020?style=for-the-badge&logo=cloudflarepages&logoColor=white" alt="Cloudflare Pages 备用站" /></a>
+  <a href="https://wensikai439.github.io/whu-eis-open-source/"><img src="https://img.shields.io/badge/备用站2-GitHub_Pages-FF5C8A?style=for-the-badge&logo=githubpages&logoColor=white" alt="GitHub Pages 备用站" /></a>
   <a href="./LARGE_FILES.md"><img src="https://img.shields.io/badge/超大教材包-Releases-3B82F6?style=for-the-badge&logo=github&logoColor=white" alt="超大文件下载" /></a>
   <a href="./CONTRIBUTING.md"><img src="https://img.shields.io/badge/交流共建-QQ群_1075072637-6366F1?style=for-the-badge" alt="QQ 群 1075072637" /></a>
 </p>
@@ -26,7 +27,7 @@
 </div>
 
 > [!TIP]
-> **推荐使用在线资料站**：前往 [**whu-eis-courseware.pages.dev**](https://whu-eis-courseware.pages.dev/)（国内边缘加速，或访问 [GitHub Pages 备用线路](https://wensikai439.github.io/whu-eis-open-source/)），支持全站关键词秒搜、PDF 在线逐页阅览、高速下载以及课程与任课老师评价。
+> **推荐使用在线资料站**：前往 [**189324.xyz**](https://189324.xyz/)（阿里云边缘加速主站，或访问 [Cloudflare 备用线路](https://whu-eis-courseware.pages.dev/) / [GitHub Pages 备用线路](https://wensikai439.github.io/whu-eis-open-source/)），支持全站关键词秒搜、PDF / Word / 交互笔记在线浏览、高速下载以及课程与任课老师评价。
 
 ---
 
@@ -256,7 +257,7 @@
 
 ## 下载方式
 
-- **在线资料站（推荐）**：打开 [whu-eis-courseware.pages.dev](https://whu-eis-courseware.pages.dev/) 直接搜索课程、在线阅览 PDF 或点击高速下载。
+- **在线资料站（推荐）**：打开 [189324.xyz](https://189324.xyz/)（备用：[whu-eis-courseware.pages.dev](https://whu-eis-courseware.pages.dev/)）直接搜索课程、在线阅览 PDF 或点击高速下载。
 - **GitHub 单文件下载**：点击上方表格中的课程名进入对应子目录，选择文件点击右上角 **Download**。
 - **超大教材包（> 45 MB）**：进入 [LARGE_FILES.md](./LARGE_FILES.md) 获取全部 Releases 直链。
 
