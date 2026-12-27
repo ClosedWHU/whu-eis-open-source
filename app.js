@@ -1565,20 +1565,6 @@ function updateYearPickerUI() {
 
 function closeYearMenu() {}
 
-let pageBaseTitle = "";
-
-function paintPageTitle(text) {
-  const el = document.getElementById("pageTitle");
-  if (!el) return;
-  el.textContent = text || "";
-  el.title = text || "";
-}
-
-function setPageTitle(text) {
-  pageBaseTitle = text || "";
-  paintPageTitle(pageBaseTitle);
-}
-
 function updateTopNavActive() {
   const homeBtn = document.getElementById("homeNavBtn");
   const contribBtn = document.getElementById("contributeNavBtn");
@@ -1628,7 +1614,6 @@ function resetSearchUI() {
   }
   const stage = document.getElementById("mainStage");
   if (stage) stage.classList.remove("hidden");
-  paintPageTitle(pageBaseTitle);
 }
 
 function buildNameTree(items) {
@@ -1973,7 +1958,6 @@ function renderHome() {
     })
     .join("");
 
-  setPageTitle("");
   stage.innerHTML = `
     <h1>课程</h1>
     ${sectionsHtml}
@@ -1984,8 +1968,8 @@ function renderHome() {
 function renderCourse(course) {
   const stage = document.getElementById("mainStage");
   if (!stage) return;
-  setPageTitle(course.name);
   stage.innerHTML = `
+    <h1>${escapeHtml(course.name)}</h1>
     <input id="localFilter" class="search-inline" type="search" placeholder="筛选本课文件…" value="${escapeHtml(state.localQuery)}" />
     <div id="courseContentArea"></div>
 
@@ -2383,7 +2367,6 @@ function renderContribute() {
          <button type="button" id="teacherInviteCard" class="text-btn">老师入驻指令</button>
        </div>`;
 
-  setPageTitle("");
   stage.innerHTML = `
     <h1>成为贡献者</h1>
     <p class="lead">
@@ -2450,7 +2433,6 @@ function renderContributorProfile(authorId) {
   );
 
   if (!author) {
-    setPageTitle("");
     stage.innerHTML = `
       <div class="profile-back-row"><a href="#/contribute">← 贡献者</a></div>
       <h1>未找到贡献者</h1>
@@ -2523,7 +2505,6 @@ function renderContributorProfile(authorId) {
     notesHtml = summary ? `<h2 class="sub">贡献</h2><p class="lead">${escapeHtml(summary)}</p>` : "";
   }
 
-  setPageTitle("");
   stage.innerHTML = `
     <div class="profile-back-row"><a href="#/contribute">← 贡献者</a></div>
     <div class="profile-head">
@@ -2595,7 +2576,6 @@ function renderCompetitions(activeTier = "全部") {
     )
     .join("");
 
-  setPageTitle("");
   stage.innerHTML = `
     <h1>学科竞赛</h1>
     <div class="grade-pills">${pillsHtml}</div>
@@ -2638,7 +2618,6 @@ function renderCompetition(comp) {
     ? `<div id="compFileList" class="file-list">${compFiles.map((it, i) => buildFileRowHtml(it, i)).join("")}</div>`
     : `<p class="empty-line">暂无备赛资料。<button type="button" class="text-btn" id="compAiBtn">复制上传指令</button></p>`;
 
-  setPageTitle("");
   stage.innerHTML = `
     <div class="profile-back-row"><a href="#/competitions">← 学科竞赛</a></div>
     <h1>${escapeHtml(comp.name)}</h1>
@@ -2684,7 +2663,6 @@ function renderFriends() {
     </li>`
   ).join("");
 
-  setPageTitle("");
   stage.innerHTML = `
     <h1 class="title-right">友链</h1>
     <ul class="flist">${rows}</ul>
@@ -2736,7 +2714,6 @@ function renderGuide() {
     })
     .join("");
 
-  setPageTitle("");
   stage.innerHTML = `
     <h1>培养方案与通用模板</h1>
     <div id="guideList" class="ftree"><ul class="ftree">${inner}</ul></div>
@@ -2754,7 +2731,6 @@ function renderLargeFiles() {
     });
   });
 
-  setPageTitle("");
   stage.innerHTML = `
     <h1>教材大包</h1>
     <input id="largeFilter" class="search-inline" type="search" placeholder="筛选课程或教材…" />
@@ -2831,7 +2807,6 @@ function handleGlobalSearch(q) {
     panel.classList.add("hidden");
     panel.innerHTML = "";
     stage.classList.remove("hidden");
-    paintPageTitle(pageBaseTitle);
     return;
   }
   if (!FULL_CATALOG_READY) ensureFullCatalogLoaded();

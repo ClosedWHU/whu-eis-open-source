@@ -142,31 +142,8 @@ input:focus-visible {
   color: rgba(255, 255, 255, 0.72);
 }
 
-.header-title {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  padding-left: 40px;
-}
-.page-title {
-  margin: 0;
-  max-width: 100%;
-  min-width: 0;
-  font-family: var(--serif);
-  font-size: 29px;
-  font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: 0;
-  color: #fff;
-  text-align: left;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .header-nav {
-  flex: 0 0 auto;
+  flex: 1;
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -1532,7 +1509,6 @@ td.num {
   .header-brand,
   .sidebar { padding-left: 20px; padding-right: 20px; }
   .side-search input { padding: 0 20px; }
-  .header-title { padding-left: 28px; }
   .header-nav { padding: 0 20px; gap: 18px; }
   .main-wrap { padding-left: 28px; padding-right: 28px; }
 }
@@ -1555,15 +1531,6 @@ td.num {
   .brand { width: auto; justify-content: flex-start; align-items: center; text-align: left; }
   .brand-emblem { width: 34px; height: 34px; }
   .brand-title { font-size: 26px; }
-  .header-title {
-    order: 3;
-    flex: 1 1 100%;
-    padding-left: 0;
-    min-height: 28px;
-  }
-  .page-title {
-    font-size: 22px;
-  }
   .header-nav {
     flex: 1 1 auto;
     flex-wrap: wrap;
