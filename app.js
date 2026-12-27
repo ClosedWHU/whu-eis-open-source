@@ -43,7 +43,7 @@ const FOLDER_META = [
   { key: "真题", title: "02-历年真题", icon: "真", cls: "f-blue" },
   { key: "笔记", title: "03-笔记与习题", icon: "笔", cls: "f-butter" },
   { key: "实验", title: "04-实验与代码", icon: "实", cls: "f-mint" },
-  { key: "大包", title: "05-压缩包", icon: "包", cls: "f-purple" },
+  { key: "大包", title: "05-大文件", icon: "包", cls: "f-purple" },
 ];
 
 const DEFAULT_GRADES = ["2026级", "2025级", "2024级", "2023级", "2022级"];
@@ -2778,7 +2778,7 @@ function renderLargeFiles() {
   });
 
   stage.innerHTML = `
-    <h1>压缩包</h1>
+    <h1>大文件</h1>
     <input id="largeFilter" class="search-inline" type="search" placeholder="筛选课程或教材…" />
     <div id="largeList" class="file-list"></div>
   `;
