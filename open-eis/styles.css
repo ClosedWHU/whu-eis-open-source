@@ -472,7 +472,7 @@ h2.sub {
   background: none;
   border: 0;
   border-radius: 0;
-  color: var(--cardinal);
+  color: var(--ink);
   font-family: var(--serif);
   font-size: 40px;
   line-height: 1;
@@ -481,7 +481,7 @@ h2.sub {
 }
 .sem-edge-prev { left: calc(20% + 2px); }
 .sem-edge-next { right: 4px; }
-.sem-edge:hover { color: var(--cardinal-dark); }
+.sem-edge:hover { color: var(--ink); opacity: 0.7; }
 .sem-edge:active { text-shadow: 0 0 0.6px currentColor; }
 .sem-edge:focus-visible { outline: none; }
 
