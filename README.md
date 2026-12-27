@@ -83,6 +83,12 @@
         <sub><b>神圣的资本家</b></sub>
       </a>
     </td>
+    <td align="center" valign="top" width="128">
+      <a href="https://github.com/Tr623567">
+        <img src="https://github.com/Tr623567.png?size=128" width="64" height="64" alt="Tr623567" /><br />
+        <sub><b>JOTr</b></sub>
+      </a>
+    </td>
   </tr>
 </table>
 
