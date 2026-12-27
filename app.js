@@ -1176,7 +1176,7 @@ let galleryState = {
 // ================= Initialization =================
 async function loadLocalContributors() {
   try {
-    const r = await fetch("./data/contributors.json?v=59");
+    const r = await fetch("./data/contributors.json?v=60");
     if (r.ok) {
       const data = await r.json();
       if (Array.isArray(data.contributors)) {
@@ -1429,7 +1429,7 @@ function mergeSemesterCourses(courses) {
 function ensureSemesterShard(semCode) {
   if (!semCode || FULL_CATALOG_READY || LOADED_SEMS.has(semCode)) return Promise.resolve(true);
   if (SEM_PROMISES.has(semCode)) return SEM_PROMISES.get(semCode);
-  const prom = fetchJsonRetry(`./data/sem/${encodeURIComponent(semCode)}.json?v=59`, 3).then((shard) => {
+  const prom = fetchJsonRetry(`./data/sem/${encodeURIComponent(semCode)}.json?v=60`, 3).then((shard) => {
     if (shard && Array.isArray(shard.courses)) {
       if (shard.rev) CATALOG.rev = shard.rev;
       mergeSemesterCourses(shard.courses);
@@ -1450,7 +1450,7 @@ let _fullCatalogPromise = null;
 function ensureFullCatalogLoaded() {
   if (FULL_CATALOG_READY) return Promise.resolve(true);
   if (_fullCatalogPromise) return _fullCatalogPromise;
-  _fullCatalogPromise = fetchJsonRetry("./data/catalog.json?v=59", 3).then((fullCat) => {
+  _fullCatalogPromise = fetchJsonRetry("./data/catalog.json?v=60", 3).then((fullCat) => {
     if (fullCat) {
       mergeFullCatalog(fullCat);
       CATALOG.semesters.forEach((s) => LOADED_SEMS.add(s.id.split("-")[0]));
@@ -2611,8 +2611,6 @@ function renderContributorProfile(authorId) {
   const isTeacher = author.role === "teacher";
   const avatar = resolveAvatarUrl(author.avatar, author.id);
   const notes = Array.isArray(author.notes) ? author.notes : [];
-  const totalFiles = notes.reduce((acc, nb) => acc + (Array.isArray(nb.files) ? nb.files.length : 0), 0);
-  const courseCount = new Set(notes.map((nb) => nb.course).filter(Boolean)).size;
   const safeHomepage = author.homepage && /^https?:\/\//i.test(author.homepage) ? author.homepage : "";
   const safeGithub = author.github && /^https?:\/\//i.test(author.github) ? author.github : "";
   const researchTags = Array.isArray(author.research) ? author.research.filter(Boolean) : [];
@@ -2623,11 +2621,9 @@ function renderContributorProfile(authorId) {
     ? `
       <span class="profile-badge profile-badge--teacher">🎓 特邀授业老师</span>
       ${author.title ? `<span class="profile-badge profile-badge--gold">${escapeHtml(author.title)}</span>` : ""}
-      ${totalFiles ? `<span class="profile-badge profile-badge--mint">已共享 ${totalFiles} 份教学资料</span>` : ""}
     `
     : `
       <span class="profile-badge profile-badge--grade">${escapeHtml(author.grade || "贡献者")}</span>
-      ${totalFiles ? `<span class="profile-badge profile-badge--mint">已分享 ${courseCount} 门课程 · ${totalFiles} 份资料</span>` : `<span class="profile-badge profile-badge--pink">开源资料共建者</span>`}
     `;
 
   const actionsHtml = `
