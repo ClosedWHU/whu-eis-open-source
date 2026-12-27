@@ -1339,7 +1339,20 @@
       "grade": "2025级",
       "avatar": "./assets/avatars/dandelion096.jpg",
       "github": "https://github.com/dandelion096",
-      "notes": []
+      "notes": [
+        {
+          "course": "03-大二上/大物实验",
+          "title": "大学物理实验数据表格生成器",
+          "files": [
+            {
+              "n": "【20261115】大学物理实验数据表格生成器.html",
+              "p": "03-大二上/大物实验/04-实验与代码/03_大学物理实验数据表格生成器/【20261115】大学物理实验数据表格生成器.html",
+              "k": "doc",
+              "s": 2.16
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "gogelashvilishushanik-commits",
