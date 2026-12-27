@@ -2530,9 +2530,6 @@ function openQrLightbox(src = "./assets/qq-group-qr.png?v=72", title = `WHU-EIS 
   galleryState = { items: [], index: -1 };
   const modal = document.getElementById("viewerModal");
   document.getElementById("viewerTitle").textContent = title;
-  const badge = document.getElementById("viewerKindBadge");
-  badge.textContent = "QQ群";
-  badge.className = "kind-badge k-doc";
   document.getElementById("pdfControls").classList.add("hidden");
   document.getElementById("imgGalleryControls").classList.add("hidden");
   document.getElementById("viewerAltBtn").classList.add("hidden");
@@ -3283,7 +3280,6 @@ async function openViewer(item, imagePeers = null) {
 
   const modal = document.getElementById("viewerModal");
   const titleEl = document.getElementById("viewerTitle");
-  const badgeEl = document.getElementById("viewerKindBadge");
   const dlBtn = document.getElementById("viewerDownloadBtn");
   const pdfCtrl = document.getElementById("pdfControls");
   const imgCtrl = document.getElementById("imgGalleryControls");
@@ -3296,8 +3292,6 @@ async function openViewer(item, imagePeers = null) {
 
   titleEl.textContent = (item.n || "").split("/").pop();
   const isHtml = isHtmlItem(item);
-  badgeEl.textContent = isHtml ? "HTML" : kindLabel(item.k);
-  badgeEl.className = `kind-badge ${isHtml ? "k-code" : `k-${item.k}`}`;
   dlBtn.href = dlUrl;
   if (pdfCtrl) pdfCtrl.classList.add("hidden");
   if (imgCtrl) imgCtrl.classList.add("hidden");
@@ -3925,6 +3919,28 @@ function closeViewer() {
 }
 
 // ================= Controls & Events =================
+function setPdfZoom(nextScale) {
+  if (!pdfState.doc) return;
+  const target = +Math.min(2.5, Math.max(0.4, nextScale)).toFixed(2);
+  if (Math.abs(target - pdfState.scale) < 0.001) return;
+  pdfState.scale = target;
+  renderPdfView(pdfState.page);
+}
+
+function zoomPdfBy(delta) {
+  if (!pdfState.doc) return;
+  setPdfZoom(pdfState.scale + delta);
+}
+
+function zoomPdfFit() {
+  if (!pdfState.doc) return;
+  const body = document.getElementById("viewerBody");
+  const pad = window.innerWidth <= 960 ? 32 : 56;
+  const availW = Math.max(260, Math.min(body.clientWidth || window.innerWidth, window.innerWidth) - pad);
+  const maxDefault = window.innerWidth <= 960 ? 1.4 : 1.35;
+  setPdfZoom(Math.min(maxDefault, Math.max(0.45, availW / pdfState.baseWidth)));
+}
+
 function closeMobileSidebar() {
   const sb = document.getElementById("sidebar");
   if (sb) sb.classList.remove("open");
@@ -3973,6 +3989,29 @@ function bindGlobalEvents() {
   document.addEventListener("keydown", (e) => {
     const modalOpen = !document.getElementById("viewerModal").classList.contains("hidden");
     const inInput = document.activeElement && (document.activeElement.tagName === "INPUT" || document.activeElement.tagName === "TEXTAREA");
+
+    // Ctrl/Cmd + +/-/0 zooms the document inside the viewer (instead of the browser page)
+    if (modalOpen && pdfState.doc && (e.ctrlKey || e.metaKey)) {
+      if (e.key === "-" || e.key === "_") {
+        e.preventDefault();
+        e.stopPropagation();
+        zoomPdfBy(-0.2);
+        return;
+      }
+      if (e.key === "=" || e.key === "+") {
+        e.preventDefault();
+        e.stopPropagation();
+        zoomPdfBy(0.2);
+        return;
+      }
+      if (e.key === "0") {
+        e.preventDefault();
+        e.stopPropagation();
+        zoomPdfFit();
+        return;
+      }
+    }
+
     if (e.key === "/" && !inInput && !modalOpen) {
       e.preventDefault();
       searchInput.focus();
@@ -4002,12 +4041,10 @@ function bindGlobalEvents() {
         goToPdfPage(pdfState.page + 1);
       } else if (e.key === "+" || e.key === "=") {
         e.preventDefault();
-        pdfState.scale = Math.min(2.5, +(pdfState.scale + 0.2).toFixed(2));
-        renderPdfView(pdfState.page);
+        zoomPdfBy(0.2);
       } else if (e.key === "-") {
         e.preventDefault();
-        pdfState.scale = Math.max(0.4, +(pdfState.scale - 0.2).toFixed(2));
-        renderPdfView(pdfState.page);
+        zoomPdfBy(-0.2);
       }
     }
   });
@@ -4037,6 +4074,15 @@ function bindGlobalEvents() {
     showToast("正在通过加速通道开始下载…");
   });
   document.getElementById("viewerBody").addEventListener("scroll", handleViewerScroll, { passive: true });
+  document.getElementById("viewerBody").addEventListener(
+    "wheel",
+    (e) => {
+      if (!(e.ctrlKey || e.metaKey) || !pdfState.doc) return;
+      e.preventDefault();
+      zoomPdfBy(e.deltaY < 0 ? 0.1 : -0.1);
+    },
+    { passive: false }
+  );
   document.getElementById("pdfPrev").addEventListener("click", () => {
     if (!pdfState.doc || pdfState.page <= 1) return;
     goToPdfPage(pdfState.page - 1);
@@ -4063,14 +4109,8 @@ function bindGlobalEvents() {
       commitPageInput();
     }
   });
-  document.getElementById("pdfZoomIn").addEventListener("click", () => {
-    pdfState.scale = Math.min(2.5, +(pdfState.scale + 0.2).toFixed(2));
-    renderPdfView(pdfState.page);
-  });
-  document.getElementById("pdfZoomOut").addEventListener("click", () => {
-    pdfState.scale = Math.max(0.4, +(pdfState.scale - 0.2).toFixed(2));
-    renderPdfView(pdfState.page);
-  });
+  document.getElementById("pdfZoomIn").addEventListener("click", () => zoomPdfBy(0.2));
+  document.getElementById("pdfZoomOut").addEventListener("click", () => zoomPdfBy(-0.2));
   document.getElementById("pdfThumbBtn").addEventListener("click", () => {
     if (!pdfState.doc) return;
     pdfState.thumbsOpen = !pdfState.thumbsOpen;

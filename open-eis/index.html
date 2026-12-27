@@ -14,7 +14,7 @@
   <link rel="dns-prefetch" href="https://view.officeapps.live.com" />
   <link rel="preload" as="font" type="font/woff2" href="./assets/fonts/ptsans-400.woff2" crossorigin />
   <link rel="preload" as="font" type="font/woff2" href="./assets/fonts/ptsans-700.woff2" crossorigin />
-  <link rel="stylesheet" href="./styles.css?v=83" />
+  <link rel="stylesheet" href="./styles.css?v=86" />
 </head>
 <body>
   <!-- 全站顶栏：cardinal 红 -->
@@ -77,7 +77,6 @@
     <div class="viewer-shell">
       <div class="viewer-toolbar">
         <div class="viewer-title-wrap">
-          <span id="viewerKindBadge" class="kind-badge">PDF</span>
           <h2 id="viewerTitle" class="viewer-title">文档预览</h2>
         </div>
 
@@ -109,13 +108,15 @@
         </div>
       </div>
 
-      <div id="pdfThumbStrip" class="pdf-thumb-strip hidden" aria-label="页面缩略图导航"></div>
-      <div id="viewerBody" class="viewer-body" tabindex="-1"></div>
+      <div class="viewer-main">
+        <div id="pdfThumbStrip" class="pdf-thumb-strip hidden" aria-label="页面缩略图导航"></div>
+        <div id="viewerBody" class="viewer-body" tabindex="-1"></div>
+      </div>
     </div>
   </div>
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="./app.js?v=82" defer></script>
+  <script src="./app.js?v=85" defer></script>
 </body>
 </html>
