@@ -1177,7 +1177,7 @@ let galleryState = {
 // ================= Initialization =================
 async function loadLocalContributors() {
   try {
-    const r = await fetch("./data/contributors.json?v=63");
+    const r = await fetch("./data/contributors.json?v=64");
     if (r.ok) {
       const data = await r.json();
       if (Array.isArray(data.contributors)) {
@@ -1430,7 +1430,7 @@ function mergeSemesterCourses(courses) {
 function ensureSemesterShard(semCode) {
   if (!semCode || FULL_CATALOG_READY || LOADED_SEMS.has(semCode)) return Promise.resolve(true);
   if (SEM_PROMISES.has(semCode)) return SEM_PROMISES.get(semCode);
-  const prom = fetchJsonRetry(`./data/sem/${encodeURIComponent(semCode)}.json?v=63`, 3).then((shard) => {
+  const prom = fetchJsonRetry(`./data/sem/${encodeURIComponent(semCode)}.json?v=64`, 3).then((shard) => {
     if (shard && Array.isArray(shard.courses)) {
       if (shard.rev) CATALOG.rev = shard.rev;
       mergeSemesterCourses(shard.courses);
@@ -1451,7 +1451,7 @@ let _fullCatalogPromise = null;
 function ensureFullCatalogLoaded() {
   if (FULL_CATALOG_READY) return Promise.resolve(true);
   if (_fullCatalogPromise) return _fullCatalogPromise;
-  _fullCatalogPromise = fetchJsonRetry("./data/catalog.json?v=63", 3).then((fullCat) => {
+  _fullCatalogPromise = fetchJsonRetry("./data/catalog.json?v=64", 3).then((fullCat) => {
     if (fullCat) {
       mergeFullCatalog(fullCat);
       CATALOG.semesters.forEach((s) => LOADED_SEMS.add(s.id.split("-")[0]));
@@ -2433,9 +2433,13 @@ function renderContribute() {
           .map((a) => {
             const avatar = resolveAvatarUrl(a.avatar, a.id);
             const hasMsg = Boolean(a.message && a.message.trim());
+            const isMaintainer = Boolean(a.roleLabel);
+            const avatarMarkup = isMaintainer
+              ? `<span class="author-avatar-wrap is-maintainer"><img class="author-avatar" src="${escapeHtml(avatar)}" alt="${escapeHtml(a.name || a.id)}" loading="lazy" /><span class="author-crest-pin" title="${escapeHtml(a.roleLabel)}" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="none"><path d="M12 2L4.5 5.2v5.8c0 5 3.2 9.5 7.5 11 4.3-1.5 7.5-6 7.5-11V5.2L12 2z" fill="#FDE047"/><path d="M13 6.8L8.8 12.6h3.1l-.9 4.6 4.2-5.8h-3.1l.9-4.6z" fill="#1E1B4B"/></svg></span></span>`
+              : `<img class="author-avatar" src="${escapeHtml(avatar)}" alt="${escapeHtml(a.name || a.id)}" loading="lazy" />`;
             return `
               <button type="button" class="author-chip" data-wall-author="${escapeHtml(a.id)}" title="查看 ${escapeHtml(a.name || a.id)} 的个人贡献主页">
-                <img class="author-avatar" src="${escapeHtml(avatar)}" alt="${escapeHtml(a.name || a.id)}" loading="lazy" />
+                ${avatarMarkup}
                 <span class="author-nick">${escapeHtml(a.name || a.id)}</span>
                 <span class="author-grade-tag">${escapeHtml(grade)}${hasMsg ? " 💌" : ""}</span>
               </button>`;
@@ -2609,6 +2613,7 @@ function renderContributorProfile(authorId) {
   }
 
   const isTeacher = author.role === "teacher";
+  const isMaintainer = !isTeacher && Boolean(author.roleLabel);
   const avatar = resolveAvatarUrl(author.avatar, author.id);
   const notes = Array.isArray(author.notes) ? author.notes : [];
   const safeHomepage = author.homepage && /^https?:\/\//i.test(author.homepage) ? author.homepage : "";
@@ -2617,6 +2622,9 @@ function renderContributorProfile(authorId) {
   const msgText = (author.message || "").trim();
   const recruitText = (author.recruitment || "").trim();
 
+  const buildCrestSvg = (uid) =>
+    `<svg class="badge-crest-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><defs><linearGradient id="${uid}" x1="4" y1="2" x2="20" y2="22" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#FEF08A"/><stop offset="55%" stop-color="#F59E0B"/><stop offset="100%" stop-color="#F472B6"/></linearGradient></defs><path d="M12 2L4.5 5.2v5.8c0 5 3.2 9.5 7.5 11 4.3-1.5 7.5-6 7.5-11V5.2L12 2z" fill="url(#${uid})" stroke="#FEF9C3" stroke-width="1.5" stroke-linejoin="round"/><path d="M13 6.8L8.8 12.6h3.1l-.9 4.6 4.2-5.8h-3.1l.9-4.6z" fill="#1E1B4B"/></svg>`;
+
   const badgesHtml = isTeacher
     ? `
       <span class="profile-badge profile-badge--teacher">🎓 特邀授业老师</span>
@@ -2624,7 +2632,7 @@ function renderContributorProfile(authorId) {
     `
     : `
       <span class="profile-badge profile-badge--grade">${escapeHtml(author.grade || "贡献者")}</span>
-      ${author.roleLabel ? `<span class="profile-badge profile-badge--mint">${escapeHtml(author.roleLabel)}</span>` : ""}
+      ${isMaintainer ? `<span class="profile-badge profile-badge--maintainer">${buildCrestSvg("crestBadgeGrad")}<span>${escapeHtml(author.roleLabel)}</span></span>` : ""}
     `;
 
   const homepageBtnLabel = author.homepageLabel || (isTeacher ? "🎓 学术与招生主页 ↗" : "🌐 个人主页 ↗");
@@ -2708,9 +2716,9 @@ function renderContributorProfile(authorId) {
     </div>
 
     <section class="bento-card profile-hero ${isTeacher ? "profile-hero--teacher" : ""}">
-      <div class="profile-avatar-wrap ${isTeacher ? "is-teacher" : ""}">
+      <div class="profile-avatar-wrap ${isTeacher ? "is-teacher" : isMaintainer ? "is-maintainer" : ""}">
         <img class="profile-avatar" src="${escapeHtml(avatar)}" alt="${escapeHtml(author.name || author.id)}" />
-        ${isTeacher ? `<span class="profile-avatar-hat" aria-hidden="true">🎓</span>` : ""}
+        ${isTeacher ? `<span class="profile-avatar-hat" aria-hidden="true">🎓</span>` : isMaintainer ? `<span class="profile-avatar-crest" title="${escapeHtml(author.roleLabel)}" aria-hidden="true">${buildCrestSvg("crestAvatarGrad")}</span>` : ""}
       </div>
       <div class="profile-info">
         <div class="profile-name-row">
