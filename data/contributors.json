@@ -11,6 +11,36 @@
       "homepage": "https://afterrain-2005.github.io/",
       "notes": [
         {
+          "course": "03-大二上/数学物理方法",
+          "title": "数学物理方法个人笔记（原“英文参考讲义”）",
+          "files": [
+            {
+              "n": "Methods-of-Mathematical-Physics.pdf",
+              "p": "03-大二上/数学物理方法/03-笔记与习题/个人贡献/2024级/afterRain-2005/Methods-of-Mathematical-Physics.pdf",
+              "k": "pdf",
+              "s": 0.17
+            },
+            {
+              "n": "complex-analysis-for-engineering.pdf",
+              "p": "03-大二上/数学物理方法/03-笔记与习题/个人贡献/2024级/afterRain-2005/complex-analysis-for-engineering.pdf",
+              "k": "pdf",
+              "s": 0.53
+            },
+            {
+              "n": "equations-of-mathematical-physics-huang-chen.pdf",
+              "p": "03-大二上/数学物理方法/03-笔记与习题/个人贡献/2024级/afterRain-2005/equations-of-mathematical-physics-huang-chen.pdf",
+              "k": "pdf",
+              "s": 0.36
+            },
+            {
+              "n": "transform.pdf",
+              "p": "03-大二上/数学物理方法/03-笔记与习题/个人贡献/2024级/afterRain-2005/transform.pdf",
+              "k": "pdf",
+              "s": 0.22
+            }
+          ]
+        },
+        {
           "course": "05-大三上/信息论基础",
           "title": "信息论 LaTeX 笔记与专题汇编",
           "files": [
