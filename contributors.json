@@ -1339,7 +1339,32 @@
       "grade": "2025级",
       "avatar": "./assets/avatars/dandelion096.jpg",
       "github": "https://github.com/dandelion096",
-      "notes": []
+      "notes": [
+        {
+          "course": "03-大二上/毛概",
+          "title": "毛概复习提纲（修订版）",
+          "files": [
+            {
+              "n": "毛概复习提纲（修订版）.pdf",
+              "p": "03-大二上/毛概/03-笔记与习题/02_往届个人复习整理/毛概复习提纲（修订版）.pdf",
+              "k": "pdf",
+              "s": 0.49
+            }
+          ]
+        },
+        {
+          "course": "02-大一下/高数B2",
+          "title": "高等数学题库 B2（2012-2025）按知识点分类",
+          "files": [
+            {
+              "n": "2012-2025_武大高数B2按知识点分类.pdf",
+              "p": "02-大一下/高数B2/02-历年真题/专项题库/多年合集/2012-2025_武大高数B2按知识点分类.pdf",
+              "k": "pdf",
+              "s": 0.71
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "gogelashvilishushanik-commits",
