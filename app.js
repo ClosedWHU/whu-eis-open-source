@@ -1177,7 +1177,7 @@ let galleryState = {
 // ================= Initialization =================
 async function loadLocalContributors() {
   try {
-    const r = await fetch("./data/contributors.json?v=62");
+    const r = await fetch("./data/contributors.json?v=63");
     if (r.ok) {
       const data = await r.json();
       if (Array.isArray(data.contributors)) {
@@ -1430,7 +1430,7 @@ function mergeSemesterCourses(courses) {
 function ensureSemesterShard(semCode) {
   if (!semCode || FULL_CATALOG_READY || LOADED_SEMS.has(semCode)) return Promise.resolve(true);
   if (SEM_PROMISES.has(semCode)) return SEM_PROMISES.get(semCode);
-  const prom = fetchJsonRetry(`./data/sem/${encodeURIComponent(semCode)}.json?v=62`, 3).then((shard) => {
+  const prom = fetchJsonRetry(`./data/sem/${encodeURIComponent(semCode)}.json?v=63`, 3).then((shard) => {
     if (shard && Array.isArray(shard.courses)) {
       if (shard.rev) CATALOG.rev = shard.rev;
       mergeSemesterCourses(shard.courses);
@@ -1451,7 +1451,7 @@ let _fullCatalogPromise = null;
 function ensureFullCatalogLoaded() {
   if (FULL_CATALOG_READY) return Promise.resolve(true);
   if (_fullCatalogPromise) return _fullCatalogPromise;
-  _fullCatalogPromise = fetchJsonRetry("./data/catalog.json?v=62", 3).then((fullCat) => {
+  _fullCatalogPromise = fetchJsonRetry("./data/catalog.json?v=63", 3).then((fullCat) => {
     if (fullCat) {
       mergeFullCatalog(fullCat);
       CATALOG.semesters.forEach((s) => LOADED_SEMS.add(s.id.split("-")[0]));
@@ -2624,10 +2624,12 @@ function renderContributorProfile(authorId) {
     `
     : `
       <span class="profile-badge profile-badge--grade">${escapeHtml(author.grade || "贡献者")}</span>
+      ${author.roleLabel ? `<span class="profile-badge profile-badge--mint">${escapeHtml(author.roleLabel)}</span>` : ""}
     `;
 
+  const homepageBtnLabel = author.homepageLabel || (isTeacher ? "🎓 学术与招生主页 ↗" : "🌐 个人主页 ↗");
   const actionsHtml = `
-    ${safeHomepage ? `<a class="primary-btn small-btn ${isTeacher ? "teacher-cta-btn" : ""}" href="${escapeHtml(safeHomepage)}" target="_blank" rel="noopener">${isTeacher ? "🎓 学术与招生主页 ↗" : "🌐 个人主页 ↗"}</a>` : ""}
+    ${safeHomepage ? `<a class="primary-btn small-btn ${isTeacher ? "teacher-cta-btn" : ""}" href="${escapeHtml(safeHomepage)}" target="_blank" rel="noopener">${escapeHtml(homepageBtnLabel)}</a>` : ""}
     ${safeGithub ? `<a class="secondary-btn small-btn" href="${escapeHtml(safeGithub)}" target="_blank" rel="noopener">GitHub 主页</a>` : ""}
   `;
 
