@@ -96,7 +96,7 @@
         <img src="https://github.com/shantu246.png?size=128" width="64" height="64" alt="shantu246" /><br />
         <sub><b>shantu246</b></sub>
       </a><br />
-      <sub><a href="https://whueis.dotuli.com">国内直连镜像</a></sub>
+      <sub><a href="https://whueis.dotuli.com">网页站点维护者</a></sub>
     </td>
   </tr>
 </table>
