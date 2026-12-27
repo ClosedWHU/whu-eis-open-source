@@ -1176,7 +1176,7 @@ let galleryState = {
 // ================= Initialization =================
 async function loadLocalContributors() {
   try {
-    const r = await fetch("./data/contributors.json?v=58");
+    const r = await fetch("./data/contributors.json?v=59");
     if (r.ok) {
       const data = await r.json();
       if (Array.isArray(data.contributors)) {
@@ -1429,7 +1429,7 @@ function mergeSemesterCourses(courses) {
 function ensureSemesterShard(semCode) {
   if (!semCode || FULL_CATALOG_READY || LOADED_SEMS.has(semCode)) return Promise.resolve(true);
   if (SEM_PROMISES.has(semCode)) return SEM_PROMISES.get(semCode);
-  const prom = fetchJsonRetry(`./data/sem/${encodeURIComponent(semCode)}.json?v=58`, 3).then((shard) => {
+  const prom = fetchJsonRetry(`./data/sem/${encodeURIComponent(semCode)}.json?v=59`, 3).then((shard) => {
     if (shard && Array.isArray(shard.courses)) {
       if (shard.rev) CATALOG.rev = shard.rev;
       mergeSemesterCourses(shard.courses);
@@ -1450,7 +1450,7 @@ let _fullCatalogPromise = null;
 function ensureFullCatalogLoaded() {
   if (FULL_CATALOG_READY) return Promise.resolve(true);
   if (_fullCatalogPromise) return _fullCatalogPromise;
-  _fullCatalogPromise = fetchJsonRetry("./data/catalog.json?v=58", 3).then((fullCat) => {
+  _fullCatalogPromise = fetchJsonRetry("./data/catalog.json?v=59", 3).then((fullCat) => {
     if (fullCat) {
       mergeFullCatalog(fullCat);
       CATALOG.semesters.forEach((s) => LOADED_SEMS.add(s.id.split("-")[0]));
@@ -1838,7 +1838,7 @@ function renderHome() {
     <section class="bento-card home-hero">
       <div class="hero-copy">
         <h1>WHU · EIS 开源共创</h1>
-        <p>武汉大学电子信息学院本科课程共享资料站，依据培养方案覆盖大一至大四完整课程，支持全站秒搜、PDF 在线逐页阅览、高速下载以及按课程评价与讨论。这样开放共享的举动在院里前所未有，我们也真诚希望，当大家学有余力时，能把新版老师的课件 PPT、课堂笔记与复习题通过右上角「成为贡献者」接力分享出来，延续这份正向循环去帮助下一届学弟学妹，薪火相传，生生不息。</p>
+        <p>武汉大学电子信息学院本科课程共享资料站，依据培养方案覆盖大一至大四完整课程，支持全站秒搜、PDF 在线逐页阅览、高速下载以及按课程评价与讨论。此举在院内前所未有，我们希望，当大家学有余力时，能把新版老师的课件 PPT、课堂笔记与复习题通过右上角「成为贡献者」接力分享出来，延续这份正向循环去帮助下一届学弟学妹，薪火相传，生生不息。</p>
         <div class="notice-pill">
           如有部分资料的作者可以联系到，我们将及时补充署名；若原作者不希望公开收录，请随时通过 GitHub Issue 或 QQ 群 1075072637 联系移除。
         </div>
@@ -2471,19 +2471,26 @@ function renderContribute() {
         })
         .join("")
     : `
-      <button type="button" id="teacherInviteCard" class="teacher-chip teacher-invite-chip" title="点击切换至老师入驻 AI 指令并复制">
+      <button type="button" id="teacherInviteCard" class="teacher-chip teacher-invite-chip" title="点击复制老师专属入驻 AI 指令">
         <span class="teacher-chip-avatar-wrap teacher-invite-icon" aria-hidden="true">🎓</span>
         <span class="teacher-chip-body">
           <span class="teacher-chip-name">欢迎任课老师入驻</span>
-          <span class="teacher-chip-sub">共享新版课件 · 免费展示学术主页与课题组招生</span>
-          <span class="teacher-chip-cta">点此获取老师专属入驻指令 →</span>
+          <span class="teacher-chip-sub">共享新版课件，免费展示您的学术主页与课题组招生介绍</span>
+          <span class="teacher-chip-cta">📋 点击复制老师专属入驻 AI 指令</span>
         </span>
       </button>`;
+
+  const teacherHeaderExtra = teachers.length
+    ? `<button type="button" id="teacherPromptPill" class="teacher-prompt-pill" title="点击复制老师专属入驻 AI 指令">📋 老师入驻 AI 指令</button>`
+    : "";
 
   const wallHtml = `
     ${studentWallHtml}
     <div class="grade-wall-group teacher-wall-group">
-      <span class="teacher-wall-title">🎓 老师</span>
+      <div class="teacher-wall-head">
+        <span class="teacher-wall-title">🎓 老师</span>
+        ${teacherHeaderExtra}
+      </div>
       <div class="teacher-wall-grid">${teacherCardsHtml}</div>
     </div>`;
 
@@ -2520,11 +2527,7 @@ function renderContribute() {
             <button type="button" id="copyQqBtn" class="qq-num-pill" title="点击复制开源共创 QQ 群号">共创群：${QQ_GROUP} 📋</button>
             <button type="button" id="copyQqBtn2" class="qq-num-pill qq-pill-alt" title="点击复制往年资料 QQ 群号">资料群：${QQ_GROUP_2} 📋</button>
           </div>
-          <div class="ai-role-tabs" role="tablist" aria-label="选择贡献者身份">
-            <button type="button" class="ai-role-tab active" data-ai-role="student" role="tab" aria-selected="true">🎒 学生贡献</button>
-            <button type="button" class="ai-role-tab ai-role-tab--teacher" data-ai-role="teacher" role="tab" aria-selected="false">🎓 老师入驻</button>
-          </div>
-          <p class="ai-explain" id="aiRoleExplain">想一键上传课件、真题或笔记？点下方复制指令发给你的 AI，自动整理提 PR，还会生成带寄语的专属贡献者个人页：</p>
+          <p class="ai-explain">想一键上传课件、真题或笔记？点下方按钮复制指令发给你的 AI，自动整理提 PR，还会生成带寄语的专属贡献者个人页：</p>
           <div class="contrib-actions">
             <button type="button" id="mainAiCopyBtn" class="ai-prompt-btn">🤖 发给你的 AI</button>
             <a class="secondary-btn" href="https://github.com/${CATALOG.repo}/issues/new" target="_blank" rel="noopener">📝 提交 Issue</a>
@@ -2555,40 +2558,13 @@ function renderContribute() {
     </section>
   `;
 
-  let activeAiRole = "student";
-  const aiExplainEl = document.getElementById("aiRoleExplain");
-  const mainAiBtn = document.getElementById("mainAiCopyBtn");
-  const roleTabBtns = stage.querySelectorAll("[data-ai-role]");
+  document.getElementById("mainAiCopyBtn").addEventListener("click", () => {
+    copyText(buildAiContributePrompt(), "✅ 已复制 AI 贡献指令！直接粘贴发给你的 AI 即可一键提 PR 并生成你的专属个人页");
+  });
 
-  const switchAiRole = (role) => {
-    activeAiRole = role === "teacher" ? "teacher" : "student";
-    roleTabBtns.forEach((b) => {
-      const isAct = b.dataset.aiRole === activeAiRole;
-      b.classList.toggle("active", isAct);
-      b.setAttribute("aria-selected", isAct ? "true" : "false");
-    });
-    if (activeAiRole === "teacher") {
-      aiExplainEl.textContent = "欢迎任课老师分享新版课件与教学资料！点下方复制老师专属指令发给 AI，可一并免费展示您的学术主页与课题组招生介绍：";
-      mainAiBtn.textContent = "🎓 复制老师入驻 AI 指令";
-      mainAiBtn.classList.add("ai-prompt-btn--teacher");
-    } else {
-      aiExplainEl.textContent = "想一键上传课件、真题或笔记？点下方复制指令发给你的 AI，自动整理提 PR，还会生成带寄语的专属贡献者个人页：";
-      mainAiBtn.textContent = "🤖 发给你的 AI";
-      mainAiBtn.classList.remove("ai-prompt-btn--teacher");
-    }
+  const copyTeacherPrompt = () => {
+    copyText(buildAiTeacherPrompt(), "✅ 已复制老师入驻 AI 指令！发给 AI 即可上传课件并生成专属学术与招生主页");
   };
-
-  roleTabBtns.forEach((btn) => {
-    btn.addEventListener("click", () => switchAiRole(btn.dataset.aiRole));
-  });
-
-  mainAiBtn.addEventListener("click", () => {
-    if (activeAiRole === "teacher") {
-      copyText(buildAiTeacherPrompt(), "✅ 已复制老师入驻 AI 指令！发给 AI 即可上传课件并生成专属学术与招生主页");
-    } else {
-      copyText(buildAiContributePrompt(), "✅ 已复制学生贡献 AI 指令！发给 AI 即可一键提 PR 并生成你的专属个人页");
-    }
-  });
 
   document.getElementById("copyQqBtn").addEventListener("click", () => copyText(QQ_GROUP, `✅ 已复制共创群号 ${QQ_GROUP}`));
   document.getElementById("copyQqBtn2").addEventListener("click", () => copyText(QQ_GROUP_2, `✅ 已复制资料群号 ${QQ_GROUP_2}`));
@@ -2601,14 +2577,10 @@ function renderContribute() {
   });
 
   const teacherInviteCard = document.getElementById("teacherInviteCard");
-  if (teacherInviteCard) {
-    teacherInviteCard.addEventListener("click", () => {
-      switchAiRole("teacher");
-      const box = document.getElementById("contribAiBox");
-      if (box) box.scrollIntoView({ behavior: "smooth", block: "center" });
-      copyText(buildAiTeacherPrompt(), "✅ 已切换为老师入驻模式并复制 AI 指令！欢迎老师共享课件与招生主页");
-    });
-  }
+  if (teacherInviteCard) teacherInviteCard.addEventListener("click", copyTeacherPrompt);
+
+  const teacherPromptPill = document.getElementById("teacherPromptPill");
+  if (teacherPromptPill) teacherPromptPill.addEventListener("click", copyTeacherPrompt);
 
   stage.querySelectorAll("[data-wall-author]").forEach((btn) => {
     btn.addEventListener("click", () => {
