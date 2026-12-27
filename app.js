@@ -21,6 +21,7 @@ const QQ_GROUP_2 = "730283593";
 const IS_EDGE_HOST =
   location.hostname === "189324.xyz" ||
   location.hostname.endsWith(".189324.xyz") ||
+  location.hostname === "whueis.dotuli.com" ||
   location.hostname.endsWith(".aliyun-esa.net") ||
   location.hostname.endsWith(".pages.dev");
 
@@ -1176,7 +1177,7 @@ let galleryState = {
 // ================= Initialization =================
 async function loadLocalContributors() {
   try {
-    const r = await fetch("./data/contributors.json?v=61");
+    const r = await fetch("./data/contributors.json?v=62");
     if (r.ok) {
       const data = await r.json();
       if (Array.isArray(data.contributors)) {
@@ -1429,7 +1430,7 @@ function mergeSemesterCourses(courses) {
 function ensureSemesterShard(semCode) {
   if (!semCode || FULL_CATALOG_READY || LOADED_SEMS.has(semCode)) return Promise.resolve(true);
   if (SEM_PROMISES.has(semCode)) return SEM_PROMISES.get(semCode);
-  const prom = fetchJsonRetry(`./data/sem/${encodeURIComponent(semCode)}.json?v=61`, 3).then((shard) => {
+  const prom = fetchJsonRetry(`./data/sem/${encodeURIComponent(semCode)}.json?v=62`, 3).then((shard) => {
     if (shard && Array.isArray(shard.courses)) {
       if (shard.rev) CATALOG.rev = shard.rev;
       mergeSemesterCourses(shard.courses);
@@ -1450,7 +1451,7 @@ let _fullCatalogPromise = null;
 function ensureFullCatalogLoaded() {
   if (FULL_CATALOG_READY) return Promise.resolve(true);
   if (_fullCatalogPromise) return _fullCatalogPromise;
-  _fullCatalogPromise = fetchJsonRetry("./data/catalog.json?v=61", 3).then((fullCat) => {
+  _fullCatalogPromise = fetchJsonRetry("./data/catalog.json?v=62", 3).then((fullCat) => {
     if (fullCat) {
       mergeFullCatalog(fullCat);
       CATALOG.semesters.forEach((s) => LOADED_SEMS.add(s.id.split("-")[0]));
@@ -2691,10 +2692,11 @@ function renderContributorProfile(authorId) {
         <div id="profileFilesMount" class="profile-contrib-list">${groupsHtml}</div>
       </section>`;
   } else {
+    const customSummary = (author.summary || "").trim();
     notesSectionHtml = `
       <section class="bento-card profile-thanks-card">
         <h3>💖 感谢共建 WHU · EIS 开源资料站</h3>
-        <p>${escapeHtml(author.name || author.id)} 参与了本仓库公共课程资料整理、分类或校对工作，欢迎前往 GitHub 查看贡献记录。</p>
+        <p>${escapeHtml(customSummary || `${author.name || author.id} 参与了本仓库公共课程资料整理、分类或校对工作，欢迎前往 GitHub 查看贡献记录。`)}</p>
       </section>`;
   }
 
