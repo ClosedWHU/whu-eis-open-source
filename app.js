@@ -388,55 +388,69 @@ const ALL_COMPETITIONS = COMPETITION_GROUPS.flatMap((g) =>
 
 // Full turnkey prompt copied silently when user clicks "发给你的 AI"
 function buildAiContributePrompt(prefillCourse = "") {
-  const courseHint = prefillCourse ? `\n- 若用户要贡献的正是「${prefillCourse}」，请默认帮其定位到该课程目录。` : "";
-  return `请你帮我把学习资料自动整理并提交 Pull Request 到武汉大学电子信息学院开源课程仓库：https://github.com/wensikai439/whu-eis-open-source （默认分支 main）。
+  const isComp = prefillCourse && prefillCourse.startsWith("09-学科竞赛/");
+  const courseHint = prefillCourse
+    ? `\n   - 若我要贡献的正是「${prefillCourse}」，请默认帮我定位到该${isComp ? "竞赛" : "课程"}目录，不用再让我手打路径。`
+    : "";
+  return `请你帮我把学习资料一键整理并提交 Pull Request 到武汉大学电子信息学院开源课程仓库：https://github.com/wensikai439/whu-eis-open-source （默认分支 main）。
 
-请严格按以下步骤执行，确保目录整洁、分类无重复、年份清晰、零垃圾文件：
+请严格按以下四步执行，确保信息完整、分类规范、零重复、零垃圾文件，尽量让我只需要回答一次问题就能全自动完成上传：
 
-### 第一步：一次性向我确认必要信息（只问一次，尽量简短）
-1. 我本地要上传的文件或文件夹路径；
-2. 资料所属的【学期】（01-大一上 / 02-大一下 / 03-大二上 / 04-大二下 / 05-大三上 / 06-大三下 / 07-大四上 / 08-大四下）与【课程名】（如涉及新年级培养方案变动，请同时说明年级）；${courseHint}
-3. 资料类型：
-   - 【个人笔记】（会进入网页端该课程的「个人笔记贡献区」，按年级展示我的头像，点击头像可直达我的笔记区域）
-   - 【公共资料】：01-课件讲义 / 02-历年真题 / 03-笔记与习题 / 04-实验与代码
-4. 贡献者信息（用于年级分区与致谢头像展示）：
-   - 【年级】（如 2024级 / 2025级 / 2023级）
-   - 【展示昵称】
-   - 【GitHub 用户名】（用于自动拉取头像 https://github.com/<username>.png?size=160 及主页链接；若我想用本地自定义头像，请帮我压缩后放到 assets/avatars/<id>.jpg）
-   - 【笔记标题或一句话简介】（可选）
-5. 若上传的是【历年真题】且部分图片/文件从文件名或首页看不出年份，请一并向我确认每份试卷对应的具体年份与考试类型（期末 / 期中 / 专项题库）。
+### 第一步：一次性向我确认信息（只问这一次，选填项没有也没事）
+1. **本地文件路径**：我要上传的本地文件或文件夹路径；
+2. **归属位置**：所属【学期与课程名】（如 01-大一上 / 02-大一下 / 03-大二上 / 04-大二下 / 05-大三上 / 06-大三下 / 07-大四上 / 08-大四下 + 课程名；若为培养方案填 \`00-培养方案与指南\`，若为学科竞赛填 \`09-学科竞赛/<赛事名>\`；如涉及新年级培养方案变动请顺带说明年级）；${courseHint}
+3. **资料类型**（可多选）：
+   - 【个人笔记】（会进入网页端该课程的「个人笔记贡献区」，按年级展示我的头像，点击直达我的笔记）
+   - 【公共资料】：\`01-课件讲义\` / \`02-历年真题\` / \`03-笔记与习题\` / \`04-实验与代码\`（或竞赛/培养方案资料）
+4. **若含课件 / PPT（均为选填，不知道或没有也没事）**：
+   - 【授课老师姓名】（方便按老师归档）
+   - 【课件年份 / 授课年级】（如 2026年 / 2025年，或 2024级上这门课时的课件；不同老师每年可能会小幅更新课件，分年份更清晰）
+5. **若含历年真题**：对于文件名或首页看不出年份的试卷，请向我确认准确四位年份与考试类型（期末 / 期中 / 专项题库 / 考研真题）；
+6. **贡献者署名信息（用于年级分区与致谢墙）**：
+   - 【年级】（如 2026级 / 2025级 / 2024级 / 2023级）
+   - 【展示昵称】（公开显示，不想用真名可填网名）
+   - 【GitHub 用户名】（用于关联主页与默认头像 \`https://github.com/<username>.png?size=160\`；若我想用本地自定义头像，给我图片路径即可，你帮我压到 200×200~256×256、≤50KB 放到 \`assets/avatars/<GitHub用户名>.jpg\`）
+   - 【笔记标题或一句话说明】（选填）
 
-### 第二步：拉取仓库、清洗文件并严格按分类规范归档
-1. 使用 gh CLI 或 git 将 wensikai439/whu-eis-open-source Fork 到我的账号下并基于最新 main 创建特性分支（如 contrib/<github用户名>-<课程名>）。仓库含较多资料，请用浅克隆 + 稀疏检出（git clone --depth=1 --filter=blob:none --sparse）仅检出目标课程目录及根目录元文件，避免全量拉取耗时。
-2. 先查看目标课程已有目录结构与文件清单，**绝不上传已存在的重复文件**，也**绝不新建语义重复的子文件夹**（例如已有「期末试卷」时不要再建「往年真题汇总」「试卷图片合集」等重复分类）。
-3. 自动清洗我要提交的文件：
-   - 剔除 .vs/、Debug/、Release/、x64/、__pycache__/、output_files/、db/、incremental_db/、*.pch、*.sdf、*.obj、~$*、desktop.ini、.DS_Store 等临时/编译垃圾；
-   - 修复可能的编码乱码文件名，去掉多余的 _2 / 副本 后缀；
-   - 提醒我检查文件名与文档内是否包含不愿公开的学号、手机号、真实姓名等个人隐私；
-   - 若有单个文件超过 45 MB，不要强行提交到 Git，改为在 PR 描述中注明，并提醒我加 QQ 群 1075072637 联系维护者挂入 Release（v1.0-large-files）。
-4. **严格按以下各目录专属铁律归档（非常重要！）**：
-   - **【02-历年真题】年份整理与防重复铁律**：
-     1. 必须先核实每一份试卷的**准确四位年份**（优先从文件名、PDF 首页/页眉、Word 标题识别，无法识别再问我）；
-     2. 仅使用互斥的一级分类目录：\`期末试卷\` / \`期中试卷\` / \`专项题库\` / \`考研真题\`（若该课程仅有期末卷，则直接放年份子目录，不套多余一层）；纯复习提纲、复习总结或知识点笔记一律放 \`03-笔记与习题\`，不得混入真题目录；
-     3. 按年份归档并统一以四位年份开头命名：单年试卷放入 \`<年份>年/\`（如 \`2026年/2026年_<课程名>期末试卷.pdf\`、\`2026年/2026年_<课程名>期末试卷（参考答案）.pdf\`）；跨年打包合集放 \`多年合集/\`；确实无法考证年份的放 \`未标注年份/\`；
-     4. 若目标年份目录已有原卷而本次补充的是答案或更高清版本，归入同一年份目录并在文件名注明 \`（参考答案）\` / \`（高清版）\`；
-     5. 网站会自动按**最新年份置顶（从新到旧）**排序展示，规范标注四位年份即可确保新卷自动排在最上方。
-   - **【01-课件讲义】按老师/来源分层**：
-     - 必须按授课老师或课件来源分好子文件夹（如 \`01_本校授课课件/<老师名>PPT/\`、\`02_名师与拓展课件/\`、\`03_电子教材/\`），禁止把几十份散乱 PDF 直接平铺在根目录。
+### 第二步：环境自检、轻量拉取、文件清洗与严格归档
+1. **环境预检与极速稀疏拉取（重要：不要全量克隆 8GB 仓库！）**：
+   - 先检查 \`gh auth status\` 与 \`git config user.name/user.email\`（若 \`gh\` 未登录，先用最简命令引导我登录，或准备好后续 git 推送 + 网页一键提 PR 链接）；
+   - 将 \`wensikai439/whu-eis-open-source\` Fork 到我的账号下（若已有 Fork 先同步上游最新 \`main\`），使用浅克隆 + 稀疏检出（\`git clone --depth=1 --filter=blob:none --sparse\`）**仅检出目标课程/竞赛目录及根目录 \`README.md\`、\`contributors.json\`、\`assets/avatars/\`**，并基于最新 \`main\` 新建特性分支（如 \`contrib/<GitHub用户名>-<课程简名>\`）。
+2. **查重与自动清洗**：
+   - 先核对目标目录已有文件夹与文件列表，**绝不上传已存在的重复文件**，也**绝不新建语义重复的文件夹**；
+   - 自动剔除 \`.vs/\`、\`Debug/\`、\`Release/\`、\`x64/\`、\`__pycache__/\`、\`output_files/\`、\`db/\`、\`incremental_db/\`、\`*.pch\`、\`*.sdf\`、\`*.obj\`、\`~$*\`、\`desktop.ini\`、\`.DS_Store\` 等编译/临时垃圾；
+   - 修复乱码文件名，去掉多余 \`_2\` / \`- 副本\` 后缀；
+   - 扫描文件名与正文，提醒我剔除不愿公开的学号、手机号、真实姓名等个人隐私；
+   - **单文件大小红线（≤ 45 MB）**：严禁把 > 45 MB 的文件强行提交到 Git；若存在超大文件，在 PR 正文中列出清单，并提醒我加 QQ 群 \`1075072637\` 交给维护者挂入 Releases（\`v1.0-large-files\`）。
+3. **严格按各目录专属规范归档**：
+   - **【01-课件讲义】先分老师、再分年份（老师和年份缺哪项都没事，按下方兜底自动归位）**：
+     1. 优先结构：\`01-课件讲义/01_本校授课课件/<老师名>/<年份>年/\`（例如 \`01_本校授课课件/肖进胜/2026年/\`；若用户只给了年级如 2024级大三上，可换算为对应授课四位年份或直接从 PPT/PDF 首页/文件属性提取四位年份）；
+     2. 增量更新原则：若该老师目录已有往年课件，新上传的新年份更新版**另建 \`<新年份>年/\` 子目录**，不覆盖旧年份；与已有文件完全重复的自动跳过；
+     3. 缺项兜底（没有也没事）：
+        - 知道老师、不知道年份（且文档内看不出年份）→ 放 \`01_本校授课课件/<老师名>/未标注年份/\`（若该老师目录已有现成单一版本目录，直接并入不套多余层级）；
+        - 不知道老师、知道年份 → 放 \`01_本校授课课件/未标注老师/<年份>年/\`；
+        - 老师和年份都不知道 → 放 \`01_本校授课课件/其他本校课件/\`；
+     4. 非本校授课课件分流：名师公开课/慕课放 \`02_名师与拓展课件/\`，电子教材放 \`03_电子教材/\`；禁止把几十份散乱 PPT/PDF 直接平铺在 \`01-课件讲义/\` 根目录；
+     5. 网站会自动把 \`<年份>年/\` 按**最新年份置顶（从新到旧）**排序展示。
+   - **【02-历年真题】严格按年份归档、最新年份置顶**：
+     1. 逐份核实准确四位年份（优先从文件名、PDF 首页/页眉、Word 标题识别，无法识别再问我）；
+     2. 一级目录仅使用互斥分类：\`期末试卷\` / \`期中试卷\` / \`专项题库\` / \`考研真题\`（若本课只有期末卷则直接放年份目录，不套多余一层）；纯复习提纲/知识点笔记一律放 \`03-笔记与习题\`；
+     3. 单年试卷放 \`<年份>年/\` 并以四位年份开头命名（如 \`2026年/2026年_<课程名>期末试卷.pdf\`、\`2026年/2026年_<课程名>期末试卷（参考答案）.pdf\`）；跨年打包合集放 \`多年合集/\`；确实无法考证年份放 \`未标注年份/\`；已有原卷补充答案/高清版则归入同一年份目录并注明 \`（参考答案）\` / \`（高清版）\`。
    - **【03-笔记与习题】区分个人贡献与公共资料**：
-     - 个人笔记统一放：\`<学期>/<课程名>/03-笔记与习题/个人贡献/<年级>/<GitHub用户名>/\`；
-     - 公共复习讲义与课后答案按主题建简洁子文件夹（如 \`01_复习课与笔记/\`、\`02_课后习题解答/\`）。
-   - **【04-实验与代码】按实验/项目独立建目录**：
-     - 每个实验报告或工程项目放入独立子文件夹（如 \`01_实验课教程/\`、\`02_实验一/\`），不将大量截图与源码直接散堆在顶层。
+     1. 个人笔记统一放：\`<学期>/<课程名>/03-笔记与习题/个人贡献/<年级>/<GitHub用户名>/\`；
+     2. 若提交的是**互动 HTML 笔记**（\`.html\`），确保单文件离线自包含（不依赖易失效的外部 CDN），\`contributors.json\` 中 \`"k"\` 填 \`"doc"\`（网站会自动识别 \`.html\` 后缀并启用互动网页在线预览）；
+     3. 公共复习讲义与课后答案按主题建简洁子文件夹（如 \`01_复习课与笔记/\`、\`02_课后习题解答/\`）。
+   - **【04-实验与代码】**：每个实验报告或工程放入独立子目录（如 \`01_实验课教程/\`、\`02_实验一/\`），不散堆顶层。
+   - **【09-学科竞赛 / 00-培养方案与指南】**：竞赛资料放入 \`09-学科竞赛/<赛事名>/<年份或主题>/\`，培养方案直接放入 \`00-培养方案与指南/\`。
 
-### 第三步：同步更新贡献者元数据与致谢头像（非常关键！）
-1. 编辑仓库根目录的 contributors.json：
-   - 按 id（GitHub 用户名）查找是否已有我的条目；若无则新增，若有则把本次贡献合并进 notes 数组（避免重复条目）。
-   - 每个贡献者对象的标准 JSON 结构如下：
+### 第三步：同步贡献者元数据与致谢头像（不破坏他人条目）
+1. **编辑根目录 \`contributors.json\`**（只新增或更新我自己的条目，**不要重新格式化或修改其他贡献者的已有条目**）：
+   - 按 \`id\`（GitHub 用户名）查找，无则追加到 \`contributors\` 数组末尾，有则合并进 \`notes\` 数组；
+   - 标准格式：
      {
        "id": "<GitHub用户名>",
        "name": "<展示昵称>",
-       "grade": "<年级，如 2024级>",
+       "grade": "<年级，如 2025级>",
        "avatar": "https://github.com/<GitHub用户名>.png?size=160",
        "github": "https://github.com/<GitHub用户名>",
        "notes": [
@@ -446,7 +460,7 @@ function buildAiContributePrompt(prefillCourse = "") {
            "files": [
              {
                "n": "<文件名>",
-               "p": "<相对于仓库根目录的完整路径，使用正斜杠>",
+               "p": "<相对仓库根目录的完整路径，使用正斜杠>",
                "k": "<pdf|ppt|doc|xls|code|img|zip|other>",
                "s": <保留两位小数的MB数字>
              }
@@ -454,14 +468,24 @@ function buildAiContributePrompt(prefillCourse = "") {
          }
        ]
      }
-   - 若本次上传的是个人笔记，合并进 main 后网站会自动读取 contributors.json，按年级展示我的头像并支持点击直达我的笔记区域。
-2. 编辑仓库根目录 README.md 的「## 致谢」区块：若尚未包含我的头像，按注释中的 <td> 模板补上我的 GitHub 头像与昵称。
-3. 校验 contributors.json 为合法 JSON、所有路径真实存在、真题年份标注准确且不含超过 45 MB 的文件。
+   - 说明：若用了本地自定义头像，\`avatar\` 填 \`"./assets/avatars/<GitHub用户名>.jpg"\`；若本次主要贡献的是公共课件/真题/勘误而非个人笔记，\`notes\` 可填代表文件列表或留空 \`[]\`，合并后网站「贡献者致谢墙」同样会按年级展示我的头像。
+2. **编辑根目录 \`README.md\` 的「## 致谢」表格**（若尚未包含我）：
+   - 严格按以下对齐模板追加一个 \`<td>\`（只放头像与昵称，不要加多余换行文字以免拉乱表格高度）：
+     <td align="center" valign="top" width="128">
+       <a href="https://github.com/<GitHub用户名>">
+         <img src="https://github.com/<GitHub用户名>.png?size=128" width="64" height="64" alt="<GitHub用户名>" /><br />
+         <sub><b><展示昵称></b></sub>
+       </a>
+     </td>
+   - 若使用了本地自定义头像，\`src\` 改为 \`./assets/avatars/<GitHub用户名>.jpg\`。
+3. **提交前自动自检**：校验 \`contributors.json\` 为合法 JSON、所有 \`p\` 路径真实存在、无 > 45 MB 文件、无垃圾文件、无个人隐私泄露、真题与课件年份标注清晰。
 
-### 第四步：一键提交并发起 Pull Request
-1. 执行 git add、git commit（清晰说明贡献年级、课程、资料年份与内容）并 git push 到我的 Fork 分支；
-2. 使用 gh pr create 向 wensikai439/whu-eis-open-source 的 main 分支创建 Pull Request，在 PR 正文里列出：贡献者年级/昵称、所属课程、新增/整理的年份与文件清单、去重与隐私自检结果；
-3. 将创建成功的 PR 链接发给我；如果我电脑暂未登录 GitHub / 无法创建 PR，请帮我把按上述规范整理好、标清年份的文件夹打包，并提醒我加入 QQ 群 1075072637 发给管理员代传。`;
+### 第四步：一键提交并发起 Pull Request（含无 gh 兜底）
+1. 执行 \`git add\`、\`git commit\`（规范写清贡献年级、课程、老师/年份与内容）并 \`git push -u origin <分支名>\`；
+2. 优先使用 \`gh pr create --repo wensikai439/whu-eis-open-source --base main\` 一键创建 Pull Request，在 PR 正文中列出：贡献者年级/昵称、所属课程、老师与年份信息（如有）、新增/整理文件清单、去重与隐私自检结果；
+3. 将创建成功的 PR 链接直接发给我；
+   - 若本机未装或未登录 \`gh\`，但已成功 \`git push\` 到我的 Fork，请直接生成一键提 PR 网页链接 \`https://github.com/wensikai439/whu-eis-open-source/compare/main...<我的GitHub用户名>:<分支名>?expand=1\` 发给我点一下确认即可；
+   - 若我暂未登录 GitHub / 无法推送，请把按上述规范整理好、标清老师与年份的文件夹打包成 zip，并提醒我加入开源共创 QQ 群 \`1075072637\` 发给管理员代传。`;
 }
 
 async function copyText(text, okMsg) {
@@ -1062,7 +1086,7 @@ let galleryState = {
 // ================= Initialization =================
 async function loadLocalContributors() {
   try {
-    const r = await fetch("./data/contributors.json?v=51");
+    const r = await fetch("./data/contributors.json?v=52");
     if (r.ok) {
       const data = await r.json();
       if (Array.isArray(data.contributors)) {
@@ -1308,7 +1332,7 @@ function mergeSemesterCourses(courses) {
 function ensureSemesterShard(semCode) {
   if (!semCode || FULL_CATALOG_READY || LOADED_SEMS.has(semCode)) return Promise.resolve(true);
   if (SEM_PROMISES.has(semCode)) return SEM_PROMISES.get(semCode);
-  const prom = fetchJsonRetry(`./data/sem/${encodeURIComponent(semCode)}.json?v=51`, 3).then((shard) => {
+  const prom = fetchJsonRetry(`./data/sem/${encodeURIComponent(semCode)}.json?v=52`, 3).then((shard) => {
     if (shard && Array.isArray(shard.courses)) {
       if (shard.rev) CATALOG.rev = shard.rev;
       mergeSemesterCourses(shard.courses);
@@ -1329,7 +1353,7 @@ let _fullCatalogPromise = null;
 function ensureFullCatalogLoaded() {
   if (FULL_CATALOG_READY) return Promise.resolve(true);
   if (_fullCatalogPromise) return _fullCatalogPromise;
-  _fullCatalogPromise = fetchJsonRetry("./data/catalog.json?v=51", 3).then((fullCat) => {
+  _fullCatalogPromise = fetchJsonRetry("./data/catalog.json?v=52", 3).then((fullCat) => {
     if (fullCat) {
       mergeFullCatalog(fullCat);
       CATALOG.semesters.forEach((s) => LOADED_SEMS.add(s.id.split("-")[0]));
@@ -1931,6 +1955,7 @@ function renderCourseContent(course) {
   }
 
   const isExamFolder = state.activeFolder === "真题";
+  const isSlidesFolder = state.activeFolder === "课件";
   const examCatRank = { "期末试卷": 1, "期中试卷": 2, "专项题库": 3, "考研真题": 4 };
   const extractLatestYear = (name) => {
     const m4 = name.match(/(?:^|[^0-9])(199\d|20[012]\d)(?:[^0-9]|$)/g);
@@ -1954,6 +1979,11 @@ function renderCourseContent(course) {
     if (yr > 0) return [1, -yr, 1];
     return [2, 0, 1];
   };
+  const slideYearRank = (name) => {
+    if (/^\d{4}年$/.test(name)) return [0, -parseInt(name, 10)];
+    if (name.includes("未标注年份")) return [1, 0];
+    return [2, 0];
+  };
   const compareNames = (a, b) => {
     if (isExamFolder) {
       const ra = examRankTuple(a);
@@ -1961,6 +1991,11 @@ function renderCourseContent(course) {
       for (let i = 0; i < 3; i++) {
         if (ra[i] !== rb[i]) return ra[i] - rb[i];
       }
+    } else if (isSlidesFolder && (/^\d{4}年$/.test(a) || /^\d{4}年$/.test(b) || a.includes("未标注年份") || b.includes("未标注年份"))) {
+      const ra = slideYearRank(a);
+      const rb = slideYearRank(b);
+      if (ra[0] !== rb[0]) return ra[0] - rb[0];
+      if (ra[1] !== rb[1]) return ra[1] - rb[1];
     }
     return a.localeCompare(b, "zh-CN", { numeric: true });
   };
