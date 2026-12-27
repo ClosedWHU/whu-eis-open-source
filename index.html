@@ -3,9 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#FFFBF6" />
+  <meta name="theme-color" content="#02A6F2" />
   <title>WHU · EIS 开源共创 — 武汉大学电子信息学院课程资料站</title>
-  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg?v=9" />
   <link rel="preconnect" href="https://registry.npmmirror.com" crossorigin />
   <link rel="preconnect" href="https://189324.xyz" crossorigin />
   <link rel="preconnect" href="https://whu-eis-courseware.pages.dev" crossorigin />
@@ -13,114 +12,67 @@
   <link rel="dns-prefetch" href="https://cdn.jsdelivr.net" />
   <link rel="dns-prefetch" href="https://fastly.jsdelivr.net" />
   <link rel="dns-prefetch" href="https://view.officeapps.live.com" />
-  <link rel="preload" as="image" href="./assets/hero-banner.webp" type="image/webp" fetchpriority="high" />
-  <link rel="stylesheet" href="./styles.css?v=64" />
+  <link rel="preload" as="font" type="font/woff2" href="./assets/fonts/ptsans-400.woff2" crossorigin />
+  <link rel="preload" as="font" type="font/woff2" href="./assets/fonts/ptsans-700.woff2" crossorigin />
+  <link rel="stylesheet" href="./styles.css?v=83" />
 </head>
 <body>
-  <div class="ambient-bg" aria-hidden="true"></div>
-
-  <!-- Top Sticky Navigation -->
-  <header class="topbar">
-    <div class="topbar-inner">
-      <div class="brand-group">
-        <button id="menuToggle" class="icon-pill mobile-only" type="button" aria-label="打开课程菜单" title="课程目录">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
-        </button>
-        <a href="#/" id="brandHome" class="brand-pill" title="返回首页">
-          <span class="brand-emblem" aria-hidden="true">
-            <svg width="32" height="32" viewBox="0 0 64 64" fill="none">
-              <defs>
-                <linearGradient id="navEisGrad" x1="6" y1="6" x2="58" y2="58" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stop-color="#FF5C8A"/>
-                  <stop offset="55%" stop-color="#8B5CF6"/>
-                  <stop offset="100%" stop-color="#3B82F6"/>
-                </linearGradient>
-              </defs>
-              <rect x="4" y="4" width="56" height="56" rx="18" fill="url(#navEisGrad)" stroke="#241E38" stroke-width="4"/>
-              <path d="M13 35 C18 35, 19 20, 24.5 20 C30 20, 31 44, 36.5 44 C42 44, 43 28, 48.5 28 C50 28, 51 29.5, 52 31" stroke="#FFFFFF" stroke-width="4.8" stroke-linecap="round" stroke-linejoin="round"/>
-              <path d="M46 13 L47.8 17.2 L52 19 L47.8 20.8 L46 25 L44.2 20.8 L40 19 L44.2 17.2 Z" fill="#FFF1F5"/>
-            </svg>
-          </span>
-          <span class="brand-title">WHU · EIS</span>
-        </a>
-        <a href="#/" id="homeNavBtn" class="nav-pill home-pill">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5"/><path d="M5.5 9.5V20a1 1 0 0 0 1 1h4v-6h3v6h4a1 1 0 0 0 1-1V9.5"/></svg>
-          <span>首页</span>
-        </a>
-      </div>
-
-      <!-- Global Search -->
-      <div class="search-wrap">
-        <div class="search-box">
-          <svg class="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-          <input id="globalSearch" type="search" placeholder="搜课程、真题、课件、笔记、实验…" autocomplete="off" />
-          <kbd class="kbd-tag">/</kbd>
-        </div>
-        <div id="searchDropdown" class="search-dropdown hidden" role="listbox"></div>
-      </div>
-
-      <!-- Right Controls -->
-      <div class="top-actions">
-        <a href="#/contribute" id="contributeNavBtn" class="nav-pill contribute-pill">
-          <span class="contrib-full">✨ 成为贡献者</span>
-          <span class="contrib-short">✨ 贡献</span>
-        </a>
-        <a class="github-pill" href="https://github.com/wensikai439/whu-eis-open-source" target="_blank" rel="noopener" aria-label="GitHub 仓库">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.09 3.29 9.4 7.86 10.92.58.1.79-.25.79-.56v-2.16c-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.69-1.28-1.69-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.02 1.76 2.69 1.25 3.35.96.1-.74.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.76 0c2.2-1.49 3.16-1.18 3.16-1.18.63 1.58.24 2.75.12 3.04.74.81 1.18 1.83 1.18 3.09 0 4.41-2.7 5.38-5.27 5.67.42.36.79 1.06.79 2.14v3.18c0 .31.21.67.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
-          <span class="github-label">GitHub</span>
-        </a>
-      </div>
+  <!-- 全站顶栏：cardinal 红 -->
+  <header class="site-header">
+    <div class="header-brand">
+      <a href="#/" id="brandHome" class="brand" title="返回课程">
+        <img class="brand-emblem" src="./assets/emblem.png" alt="武汉大学电子信息学院院徽" />
+        <span class="brand-title">OpenE.i.S.</span>
+      </a>
     </div>
+    <nav class="header-nav" aria-label="站点导航">
+      <a href="#/" id="homeNavBtn" class="nav-pill home-pill">课程</a>
+      <a href="#/competitions" class="nav-pill side-plain">学科竞赛</a>
+      <a href="#/friends" class="nav-pill side-plain">友链</a>
+      <a href="#/contribute" id="contributeNavBtn" class="nav-pill contribute-pill">成为贡献者</a>
+    </nav>
   </header>
 
-  <!-- App Shell -->
-  <div class="shell">
-    <div id="sidebarBackdrop" class="sidebar-backdrop hidden"></div>
-
-    <!-- Left Cozy Sidebar -->
-    <aside id="sidebar" class="sidebar" aria-label="学期与课程导航">
-      <div class="sidebar-card">
-        <div class="sidebar-head">
-          <div class="sidebar-head-left">
-            <span class="section-chip chip-pink">学期目录</span>
-            <div class="year-picker-wrap">
-              <button id="yearBtn" class="year-btn" type="button" aria-haspopup="listbox" aria-expanded="false" title="切换不同年级培养方案">
-                <span id="yearBtnLabel">2024级</span>
-                <svg class="year-caret" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
-              </button>
-              <div id="yearMenu" class="year-menu hidden" role="listbox" aria-label="培养方案年份">
-                <button type="button" class="year-opt" data-year="2026">2026级</button>
-                <button type="button" class="year-opt" data-year="2025">2025级</button>
-                <button type="button" class="year-opt" data-year="2024">2024级</button>
-                <button type="button" class="year-opt" data-year="2023">2023级</button>
-              </div>
-            </div>
-          </div>
-          <button id="closeSidebar" class="icon-mini mobile-only" type="button" aria-label="关闭菜单">✕</button>
-        </div>
-
-        <div id="semesterTabs" class="sem-tabs" role="tablist"></div>
-
-        <div id="courseNav" class="course-nav"></div>
-
-        <div class="sidebar-footer">
-          <button id="openGuideBtn" type="button" class="quick-mini-btn btn-butter">
-            <span>📘</span>
-            <span>培养方案</span>
-          </button>
-          <button id="openLargeBtn" type="button" class="quick-mini-btn btn-lavender">
-            <span>📦</span>
-            <span>教材大包</span>
-          </button>
-        </div>
-      </div>
-    </aside>
-
-    <!-- Main Dynamic Workspace -->
-    <main id="mainStage" class="main-stage"></main>
+  <!-- 侧栏顶部搜索（白色通栏，与 DiveIntoEIS 一致） -->
+  <div class="side-search">
+    <input id="globalSearch" type="search" placeholder="搜索课程…" autocomplete="off" spellcheck="false" aria-label="搜索" />
   </div>
 
-  <!-- Full-Featured Document Preview Modal -->
+  <!-- 左侧课程侧栏 -->
+  <aside id="sidebar" class="sidebar" aria-label="学期与课程导航">
+    <div class="sidebar-head">
+      <label class="section-chip" for="yearSelect">培养方案</label>
+      <select id="yearSelect" class="side-select" aria-label="培养方案年份">
+        <option value="2026">2026级</option>
+        <option value="2025">2025级</option>
+        <option value="2024">2024级</option>
+        <option value="2023">2023级</option>
+      </select>
+    </div>
+
+    <div class="sidebar-head">
+      <label class="section-chip" for="semSelect">学期</label>
+      <select id="semSelect" class="side-select" aria-label="学期"></select>
+    </div>
+
+    <div id="courseNav" class="course-nav"></div>
+
+    <div class="sidebar-footer">
+      <button id="openGuideBtn" type="button" class="quick-mini-btn">培养方案</button>
+      <button id="openLargeBtn" type="button" class="quick-mini-btn">教材大包</button>
+      <a class="gh" href="https://github.com/wensikai439/whu-eis-open-source" title="GitHub 仓库" aria-label="GitHub 仓库" target="_blank" rel="noopener">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
+      </a>
+    </div>
+  </aside>
+
+  <!-- 主区：内容 / 搜索结果 -->
+  <div class="main-wrap">
+    <main id="mainStage" class="main-stage"></main>
+    <div id="searchPanel" class="search-panel hidden" aria-live="polite"></div>
+  </div>
+
+  <!-- 文档阅览 -->
   <div id="viewerModal" class="viewer-modal hidden" role="dialog" aria-modal="true" aria-label="资料在线阅览器">
     <div class="viewer-shell">
       <div class="viewer-toolbar">
@@ -130,29 +82,29 @@
         </div>
 
         <div id="pdfControls" class="pdf-controls hidden">
-          <button id="pdfPrev" type="button" class="ctrl-btn" title="上一页">◀</button>
+          <button id="pdfPrev" type="button" class="ctrl-btn" title="上一页" aria-label="上一页">‹</button>
           <span class="page-box">
             <input id="pdfPageInput" type="number" min="1" value="1" aria-label="页码" />
             <span>/</span>
             <span id="pdfTotalPages">1</span>
           </span>
-          <button id="pdfNext" type="button" class="ctrl-btn" title="下一页">▶</button>
-          <button id="pdfZoomOut" type="button" class="ctrl-btn" title="缩小">−</button>
+          <button id="pdfNext" type="button" class="ctrl-btn" title="下一页" aria-label="下一页">›</button>
+          <button id="pdfZoomOut" type="button" class="ctrl-btn" title="缩小" aria-label="缩小">−</button>
           <span id="pdfZoomLabel" class="zoom-pill">100%</span>
-          <button id="pdfZoomIn" type="button" class="ctrl-btn" title="放大">+</button>
-          <button id="pdfThumbBtn" type="button" class="ctrl-btn" title="展开或收起多页缩略图预览">📑 预览</button>
-          <button id="pdfModeBtn" type="button" class="ctrl-btn mode-btn active" title="切换上下滚动或单页模式">滚动</button>
+          <button id="pdfZoomIn" type="button" class="ctrl-btn" title="放大" aria-label="放大">+</button>
+          <button id="pdfThumbBtn" type="button" class="ctrl-btn" title="展开或收起缩略图">缩略图</button>
+          <button id="pdfModeBtn" type="button" class="ctrl-btn mode-btn active" title="切换滚动或单页模式">滚动</button>
         </div>
 
         <div id="imgGalleryControls" class="pdf-controls hidden">
-          <button id="imgPrevBtn" type="button" class="ctrl-btn" title="上一张">◀</button>
+          <button id="imgPrevBtn" type="button" class="ctrl-btn" title="上一张" aria-label="上一张">‹</button>
           <span id="imgCounterLabel" class="zoom-pill">1 / 1</span>
-          <button id="imgNextBtn" type="button" class="ctrl-btn" title="下一张">▶</button>
+          <button id="imgNextBtn" type="button" class="ctrl-btn" title="下一张" aria-label="下一张">›</button>
         </div>
 
         <div class="viewer-actions">
           <button id="viewerAltBtn" type="button" class="ctrl-btn hidden">Office 预览</button>
-          <a id="viewerDownloadBtn" class="primary-btn small-btn" href="#">下载原件</a>
+          <a id="viewerDownloadBtn" class="dl-icon-btn" href="#" title="下载原件" aria-label="下载原件"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M4 20h16"/></svg></a>
           <button id="viewerCloseBtn" type="button" class="close-btn" aria-label="关闭预览">✕</button>
         </div>
       </div>
@@ -162,10 +114,8 @@
     </div>
   </div>
 
-  <!-- Toast feedback for mobile/desktop actions -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <!-- Deferred main bundle; PDF.js & docx-preview lazy-loaded on idle/demand -->
-  <script src="./app.js?v=64" defer></script>
+  <script src="./app.js?v=82" defer></script>
 </body>
 </html>

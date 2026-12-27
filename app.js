@@ -33,17 +33,17 @@ const CNB_REPO = "whu-eis/whu-eis-open-source";
 
 const CURRICULUM_YEARS = {
   "2026": { label: "2026级培养方案（136学分）", ready: true, note: "" },
-  "2025": { label: "2025级培养方案", ready: false, note: "当前暂以 2024 级课程目录展示；若 2025 级培养方案有增删或学期变动，欢迎点击「成为贡献者」提交更新！" },
+  "2025": { label: "2025级培养方案", ready: false, note: "暂以 2024 级目录展示。" },
   "2024": { label: "2024级培养方案", ready: true, note: "" },
-  "2023": { label: "2023级培养方案", ready: false, note: "当前暂以 2024 级课程目录展示；若 2023 级培养方案有差异，欢迎点击「成为贡献者」提交补充！" },
+  "2023": { label: "2023级培养方案", ready: false, note: "暂以 2024 级目录展示。" },
 };
 
 const FOLDER_META = [
-  { key: "课件", title: "01-课件讲义", icon: "📚", cls: "f-pink" },
-  { key: "真题", title: "02-历年真题", icon: "📝", cls: "f-blue" },
-  { key: "笔记", title: "03-笔记与习题", icon: "✍️", cls: "f-butter" },
-  { key: "实验", title: "04-实验与代码", icon: "💻", cls: "f-mint" },
-  { key: "大包", title: "05-教材大包", icon: "📦", cls: "f-purple" },
+  { key: "课件", title: "01-课件讲义", icon: "课", cls: "f-pink" },
+  { key: "真题", title: "02-历年真题", icon: "真", cls: "f-blue" },
+  { key: "笔记", title: "03-笔记与习题", icon: "笔", cls: "f-butter" },
+  { key: "实验", title: "04-实验与代码", icon: "实", cls: "f-mint" },
+  { key: "大包", title: "05-教材大包", icon: "包", cls: "f-purple" },
 ];
 
 const DEFAULT_GRADES = ["2026级", "2025级", "2024级", "2023级", "2022级"];
@@ -203,7 +203,7 @@ const FRIEND_LINKS = [
     github: "https://github.com/afterRain-2005",
     tag: "电信资料站",
     tagCls: "cat-专必",
-    btnLabel: "🚀 访问站点",
+    btnLabel: "访问站点",
     desc: "武汉大学电子信息学院本科课程资料站，涵盖多门专业核心课课件、历年真题与高质量 LaTeX 个人复习笔记。",
   },
   {
@@ -215,7 +215,7 @@ const FRIEND_LINKS = [
     github: "https://github.com/wweiyi2004",
     tag: "AI 试点班",
     tagCls: "cat-专选",
-    btnLabel: "📂 访问仓库",
+    btnLabel: "访问仓库",
     desc: "武汉大学电子信息学院 AI 试点班本科课程、实验与项目资料整理仓库。",
   },
   {
@@ -227,7 +227,7 @@ const FRIEND_LINKS = [
     github: "https://github.com/Chiryan-Uesugi",
     tag: "AI 与机器学习",
     tagCls: "cat-公选",
-    btnLabel: "📂 访问仓库",
+    btnLabel: "访问仓库",
     desc: "武汉大学电子信息学院人工智能导论课程资料，包含讲义 PDF、平时作业与课程期末大作业项目。",
   },
   {
@@ -239,7 +239,7 @@ const FRIEND_LINKS = [
     github: "https://github.com/DKLiu0130",
     tag: "武大计院",
     tagCls: "cat-公必",
-    btnLabel: "📂 访问仓库",
+    btnLabel: "访问仓库",
     desc: "武汉大学计算机学院本科课程笔记与学习资料合集（WHU-CS-Courses-Notes），适合跨专业拓展参考。",
   },
 ];
@@ -1141,6 +1141,9 @@ let state = {
   focusAuthorId: null,
   localQuery: "",
   visibleLimit: 40,
+  openKeys: new Set(),
+  expandedNodes: new Set(),
+  _openCourseId: null,
 };
 
 // PDF.js Viewer State
@@ -1463,6 +1466,10 @@ function ensureFullCatalogLoaded() {
     if (state.mode === "course") {
       const c = findCourseForRoute(state.activeCourseId);
       if (c && document.getElementById("courseContentArea")) renderCourseContent(c);
+    } else if (state.mode === "home") {
+      renderHome();
+    } else if (state.mode === "guide") {
+      renderGuide();
     } else if (state.mode === "large") {
       renderLargeFiles();
     } else if (state.mode === "competition") {
@@ -1490,9 +1497,11 @@ async function init() {
     renderSidebar();
     if (state.mode === "contribute") {
       renderContribute();
-    } else if (state.mode === "course" && state.activeFolder === "笔记") {
+    } else if (state.mode === "contributor" && state.activeAuthorId) {
+      renderContributorProfile(state.activeAuthorId);
+    } else if (state.mode === "course" && document.getElementById("courseContentArea")) {
       const c = findCourseForRoute(state.activeCourseId);
-      if (c && document.getElementById("courseContentArea")) renderCourseContent(c);
+      if (c) renderCourseContent(c);
     }
   });
 
@@ -1550,19 +1559,11 @@ function getCourseContributors(courseId) {
 }
 
 function updateYearPickerUI() {
-  const lbl = document.getElementById("yearBtnLabel");
-  if (lbl) lbl.textContent = `${state.activeYear}级`;
-  document.querySelectorAll(".year-opt").forEach((opt) => {
-    opt.classList.toggle("active", opt.dataset.year === state.activeYear);
-  });
+  const sel = document.getElementById("yearSelect");
+  if (sel) sel.value = state.activeYear;
 }
 
-function closeYearMenu() {
-  const menu = document.getElementById("yearMenu");
-  const btn = document.getElementById("yearBtn");
-  if (menu) menu.classList.add("hidden");
-  if (btn) btn.setAttribute("aria-expanded", "false");
-}
+function closeYearMenu() {}
 
 function updateTopNavActive() {
   const homeBtn = document.getElementById("homeNavBtn");
@@ -1583,14 +1584,155 @@ function buildCourseHash(cid, folder = null, sub = "") {
   return `#/course/${encodeURIComponent(cid)}${q ? "?" + q : ""}`;
 }
 
-function renderYearBannerHtml() {
-  const info = CURRICULUM_YEARS[state.activeYear] || CURRICULUM_YEARS["2024"];
-  if (info.ready) return "";
-  return `
-    <div class="year-banner">
-      <span>📅 ${escapeHtml(info.label)}：${escapeHtml(info.note)}</span>
-      <a href="#/contribute" class="act-btn act-download">去补充方案</a>
-    </div>`;
+function formatSize(mb) {
+  const n = Number(mb);
+  if (!n || Number.isNaN(n) || n <= 0) return "";
+  if (n < 1) return `${Math.max(1, Math.round(n * 1024))} KB`;
+  if (n >= 1024) return `${(n / 1024).toFixed(2)} GB`;
+  return `${n.toFixed(1)} MB`;
+}
+
+function courseFileCount(c) {
+  const loaded = (c.files ? c.files.length : 0) + (c.large ? c.large.length : 0);
+  return loaded || (c.fc || 0) + (c.lc || 0);
+}
+
+function courseTotalSize(c) {
+  const all = [...(c.files || []), ...(c.large || [])];
+  if (!all.length) return "";
+  const total = all.reduce((acc, f) => acc + (Number(f.s) || 0), 0);
+  return formatSize(total);
+}
+
+function resetSearchUI() {
+  const inp = document.getElementById("globalSearch");
+  if (inp && inp.value) inp.value = "";
+  const panel = document.getElementById("searchPanel");
+  if (panel) {
+    panel.classList.add("hidden");
+    panel.innerHTML = "";
+  }
+  const stage = document.getElementById("mainStage");
+  if (stage) stage.classList.remove("hidden");
+}
+
+function buildNameTree(items) {
+  const root = { dirs: new Map(), files: [] };
+  items.forEach((it) => {
+    const parts = String(it.n || "").split("/").filter(Boolean);
+    let node = root;
+    for (let i = 0; i < parts.length - 1; i++) {
+      const seg = parts[i];
+      if (!node.dirs.has(seg)) node.dirs.set(seg, { dirs: new Map(), files: [] });
+      node = node.dirs.get(seg);
+    }
+    const base = parts.length ? parts[parts.length - 1] : it.n;
+    node.files.push({ ...it, displayName: base });
+  });
+  return root;
+}
+
+function countTreeFiles(node) {
+  let n = node.files.length;
+  node.dirs.forEach((child) => {
+    n += countTreeFiles(child);
+  });
+  return n;
+}
+
+function makeNameComparator(folderKey) {
+  const isExamFolder = folderKey === "真题";
+  const isSlidesFolder = folderKey === "课件";
+  const examCatRank = { "期末试卷": 1, "期中试卷": 2, "专项题库": 3, "考研真题": 4 };
+  const extractLatestYear = (name) => {
+    const m4 = name.match(/(?:^|[^0-9])(199\d|20[012]\d)(?:[^0-9]|$)/g);
+    if (m4) {
+      const yrs = m4.map((s) => Number(s.replace(/\D/g, ""))).filter((y) => y >= 1990 && y <= 2035);
+      if (yrs.length) return Math.max(...yrs);
+    }
+    const m2 = name.match(/(?:^|[^0-9])(\d{2})[-~～—](\d{2})(?:[^0-9]|$)/);
+    if (m2) {
+      const a = Number(m2[1]), b = Number(m2[2]);
+      if (b === a + 1 && a >= 0 && a <= 35) return 2000 + b;
+    }
+    return 0;
+  };
+  const examRankTuple = (name) => {
+    if (examCatRank[name]) return [0, examCatRank[name], 0];
+    if (/^\d{4}年$/.test(name)) return [1, -parseInt(name, 10), 0];
+    if (name.includes("多年合集") || /^\d{4}[-~]\d{4}/.test(name)) return [2, 0, 0];
+    if (name.includes("未标注年份")) return [3, 0, 0];
+    const yr = extractLatestYear(name);
+    if (yr > 0) return [1, -yr, 1];
+    return [2, 0, 1];
+  };
+  const slideYearRank = (name) => {
+    if (/^\d{4}年$/.test(name)) return [0, -parseInt(name, 10)];
+    if (name.includes("未标注年份")) return [1, 0];
+    return [2, 0];
+  };
+  return (a, b) => {
+    if (isExamFolder) {
+      const ra = examRankTuple(a);
+      const rb = examRankTuple(b);
+      for (let i = 0; i < 3; i++) {
+        if (ra[i] !== rb[i]) return ra[i] - rb[i];
+      }
+    } else if (isSlidesFolder && (/^\d{4}年$/.test(a) || /^\d{4}年$/.test(b) || a.includes("未标注年份") || b.includes("未标注年份"))) {
+      const ra = slideYearRank(a);
+      const rb = slideYearRank(b);
+      if (ra[0] !== rb[0]) return ra[0] - rb[0];
+      if (ra[1] !== rb[1]) return ra[1] - rb[1];
+    }
+    return a.localeCompare(b, "zh-CN", { numeric: true });
+  };
+}
+
+function renderTreeNodes(node, nodeKey, rendered, folderKey) {
+  const TREE_FILE_LIMIT = 60;
+  const compare = makeNameComparator(folderKey);
+  let html = "";
+
+  const dirNames = [...node.dirs.keys()].sort(compare);
+  dirNames.forEach((name) => {
+    const child = node.dirs.get(name);
+    const key = `${nodeKey}/${name}`;
+    const open = state.openKeys.has(key);
+    html += `
+      <li class="dir">
+        <details data-key="${escapeHtml(key)}" ${open ? "open" : ""}>
+          <summary><span class="fn">${escapeHtml(name)}</span><span class="cnt">${countTreeFiles(child)}</span></summary>
+          <ul>${renderTreeNodes(child, key, rendered, folderKey)}</ul>
+        </details>
+      </li>`;
+  });
+
+  const files = [...node.files].sort((a, b) => compare(a.displayName, b.displayName));
+  const expanded = state.expandedNodes.has(nodeKey);
+  const shown = expanded ? files : files.slice(0, TREE_FILE_LIMIT);
+  shown.forEach((it) => {
+    rendered.push(it);
+    html += `<li class="fitem">${buildFileRowHtml(it, rendered.length - 1, it.displayName)}</li>`;
+  });
+  if (!expanded && files.length > TREE_FILE_LIMIT) {
+    html += `<li class="fitem fitem-block"><button type="button" class="text-btn load-more-node" data-node="${escapeHtml(nodeKey)}">显示其余 ${files.length - TREE_FILE_LIMIT} 项</button></li>`;
+  }
+  return html;
+}
+
+function bindCourseTreeEvents(area, course) {
+  area.querySelectorAll("details[data-key]").forEach((d) => {
+    d.addEventListener("toggle", () => {
+      if (d.open) state.openKeys.add(d.dataset.key);
+      else state.openKeys.delete(d.dataset.key);
+    });
+  });
+  area.querySelectorAll(".load-more-node").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.expandedNodes.add(btn.dataset.node);
+      renderCourseContent(course);
+    });
+  });
 }
 
 // ================= Routing =================
@@ -1606,6 +1748,7 @@ function handleHashRoute() {
   const raw = decodeURIComponent(window.location.hash || "#/");
   closeMobileSidebar();
   closeYearMenu();
+  resetSearchUI();
   if (window._keepViewerOnce) {
     window._keepViewerOnce = false;
   } else {
@@ -1635,6 +1778,7 @@ function handleHashRoute() {
     const aid = decodeURIComponent(raw.slice("#/contributor/".length).split("?")[0]);
     state.mode = "contributor";
     state.activeCourseId = null;
+    state.activeAuthorId = aid;
     updateTopNavActive();
     renderSidebar();
     renderContributorProfile(aid);
@@ -1739,196 +1883,101 @@ function handleHashRoute() {
 // ================= Sidebar =================
 function renderSidebar() {
   const sems = getActiveSemesters();
-  const tabsEl = document.getElementById("semesterTabs");
-  tabsEl.innerHTML = sems
-    .map(
-      (s) => `
-      <button type="button" class="sem-tab ${s.id === state.activeSemId ? "active" : ""}" data-sem="${escapeHtml(s.id)}">
-        ${escapeHtml(s.short)}
-      </button>`
-    )
-    .join("");
-
-  tabsEl.querySelectorAll(".sem-tab").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      state.activeSemId = btn.dataset.sem;
-      renderSidebar();
-    });
-  });
+  const semSelect = document.getElementById("semSelect");
+  if (semSelect) {
+    if (sems.length && !sems.some((s) => s.id === state.activeSemId)) state.activeSemId = sems[0].id;
+    semSelect.innerHTML = sems
+      .map((s) => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.short)}</option>`)
+      .join("");
+    semSelect.value = state.activeSemId;
+  }
 
   const sem = sems.find((s) => s.id === state.activeSemId) || sems[0];
   const order = ["专必", "专选", "公必", "公选"];
   const navEl = document.getElementById("courseNav");
+  if (!navEl || !sem) return;
 
   navEl.innerHTML = order
     .map((cat) => {
       const list = sem.courses.filter((c) => c.cat === cat);
       if (!list.length) return "";
-      const buttons = list
+      const links = list
         .map((c) => {
-          const hasData = (c.fc || c.files.length) > 0 || (c.lc || c.large.length) > 0 || getCourseContributors(c.id).length > 0;
           const active = state.mode === "course" && state.activeCourseId === c.id;
-          return `
-            <button type="button" class="course-btn ${active ? "active" : ""}" data-cid="${escapeHtml(c.id)}">
-              <span>${escapeHtml(c.name)}</span>
-              <span class="course-dot ${hasData ? "" : "empty"}" title="${hasData ? "已收录资料" : "待补充"}"></span>
-            </button>`;
+          return `<a class="course-btn ${active ? "active" : ""}" href="#/course/${encodeURIComponent(c.id)}">${escapeHtml(c.name)}</a>`;
         })
         .join("");
       return `
         <div class="cat-group">
-          <span class="cat-label cat-${cat}">${cat}</span>
-          ${buttons}
+          <span class="cat-label">${cat}</span>
+          ${links}
         </div>`;
     })
     .join("");
 
-  navEl.querySelectorAll(".course-btn").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      navigateHash(`#/course/${encodeURIComponent(btn.dataset.cid)}`);
-    });
-  });
-
-  const activeCourseBtn = navEl.querySelector(".course-btn.active");
-  if (activeCourseBtn) {
-    activeCourseBtn.scrollIntoView({ block: "nearest", behavior: "instant" });
-  }
+  const activeLink = navEl.querySelector(".course-btn.active");
+  if (activeLink) activeLink.scrollIntoView({ block: "nearest", behavior: "instant" });
 }
 
 // ================= Home View =================
 function renderHome() {
   const stage = document.getElementById("mainStage");
-  const semCards = getActiveSemesters()
+  if (!stage) return;
+  const sems = getActiveSemesters();
+  let totalCourses = 0;
+  let totalFiles = 0;
+
+  const sectionsHtml = sems
     .map((sem) => {
-      const chips = sem.courses
-        .map(
-          (c) => `
-          <button type="button" class="mini-course-chip cat-${c.cat}" data-cid="${escapeHtml(c.id)}">
-            ${escapeHtml(c.name)}
-          </button>`
-        )
+      totalCourses += sem.courses.length;
+      const rows = sem.courses
+        .map((c) => {
+          const n = courseFileCount(c);
+          totalFiles += n;
+          const size = courseTotalSize(c);
+          return `
+            <tr>
+              <td><a href="#/course/${encodeURIComponent(c.id)}">${escapeHtml(c.name)}</a></td>
+              <td class="num">${n || "—"}</td>
+              <td class="num">${size || "—"}</td>
+            </tr>`;
+        })
         .join("");
       return `
-        <div class="sem-bento">
-          <div class="sem-bento-title">
-            <span>${escapeHtml(sem.label)}</span>
-          </div>
-          <div class="chip-wrap">${chips}</div>
-        </div>`;
+        <h2 class="sub">${escapeHtml(sem.label)}</h2>
+        <table class="dir-table">
+          <thead>
+            <tr>
+              <th style="width:56%">课程</th>
+              <th class="num" style="width:16%">文件</th>
+              <th class="num" style="width:20%">大小</th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>`;
     })
     .join("");
 
-  const compHomeCard = `
-    <div class="sem-bento">
-      <div class="sem-bento-title">
-        <span>🏆 学科竞赛</span>
-      </div>
-      <div class="chip-wrap">
-        ${COMPETITION_GROUPS.map(
-          (g) => `
-          <button type="button" class="mini-course-chip ${g.tagCls}" data-comp-tier="${escapeHtml(g.code)}">
-            ${escapeHtml(g.tier)}
-          </button>`
-        ).join("")}
-        <button type="button" id="openCompPolicyBtn" class="mini-course-chip comp-policy-chip">📄 推免加分细则</button>
-      </div>
-    </div>`;
-
   stage.innerHTML = `
-    ${renderYearBannerHtml()}
-    <section class="bento-card home-hero">
-      <div class="hero-copy">
-        <h1>WHU · EIS 开源共创</h1>
-        <p>武汉大学电子信息学院本科课程共享资料站，依据培养方案覆盖大一至大四完整课程，支持全站秒搜、PDF 在线逐页阅览、高速下载以及按课程评价与讨论。此举在院内前所未有，我们希望，当大家学有余力时，能把新版老师的课件 PPT、课堂笔记与复习题通过右上角「成为贡献者」接力分享出来，延续这份正向循环去帮助下一届学弟学妹，薪火相传，生生不息。</p>
-        <div class="notice-pill">
-          如有部分资料的作者可以联系到，我们将及时补充署名；若原作者不希望公开收录，请随时通过 GitHub Issue 或 QQ 群 1075072637 联系移除。
-        </div>
-        <div class="hero-actions">
-          <a href="#/friends" id="homeFriendsBtn" class="friends-entry-btn">🔗 友情链接</a>
-          <a href="#/competitions" id="homeCompJumpBtn" class="friends-entry-btn comp-entry-btn">🏆 学科竞赛</a>
-        </div>
-      </div>
-      <div class="hero-visual">
-        <picture>
-          <source srcset="./assets/hero-banner.webp" type="image/webp" />
-          <img src="./assets/hero-banner.jpg" alt="WHU-EIS 开源共创封面" width="1280" height="720" fetchpriority="high" decoding="async" />
-        </picture>
-      </div>
-    </section>
-
-    <section class="bento-card">
-      <div class="section-heading">
-        <h2>✨ 课程直达</h2>
-        <div class="chip-wrap">
-          <span class="cat-label cat-专必">专必</span>
-          <span class="cat-label cat-专选">专选</span>
-          <span class="cat-label cat-公必">公必</span>
-          <span class="cat-label cat-公选">公选</span>
-        </div>
-      </div>
-      <div class="sem-grid">${semCards}${compHomeCard}</div>
-    </section>
+    <h1>课程</h1>
+    ${sectionsHtml}
   `;
-
-  stage.querySelectorAll(".mini-course-chip[data-cid]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      navigateHash(`#/course/${encodeURIComponent(btn.dataset.cid)}`);
-    });
-  });
-
-  stage.querySelectorAll(".mini-course-chip[data-comp-tier]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      navigateHash(`#/competitions?tier=${encodeURIComponent(btn.dataset.compTier)}`);
-    });
-  });
-
-  const policyBtn = document.getElementById("openCompPolicyBtn");
-  if (policyBtn) {
-    policyBtn.addEventListener("click", () => openViewer(COMPETITION_POLICY_PDF));
-  }
 }
 
 // ================= Course View (Folder Browser + Personal Notes Zone) =================
 function renderCourse(course) {
   const stage = document.getElementById("mainStage");
-
+  if (!stage) return;
   stage.innerHTML = `
-    ${renderYearBannerHtml()}
-    <section class="bento-card course-hero">
-      <div class="course-hero-left">
-        <h1>${escapeHtml(course.name)}</h1>
-        <span class="big-tag cat-${course.cat}">${course.cat}</span>
-        <span class="big-tag credit-tag">${escapeHtml(course.cr)} 学分</span>
-      </div>
-      <a href="#course-reviews" class="primary-btn" id="jumpReviewBtn">💬 课程与老师评价</a>
-    </section>
+    <h1>${escapeHtml(course.name)}</h1>
+    <input id="localFilter" class="search-inline" type="search" placeholder="筛选本课文件…" value="${escapeHtml(state.localQuery)}" />
+    <div id="courseContentArea"></div>
 
-    <section class="bento-card">
-      <div class="filter-bar">
-        <div id="courseFolderHeader" class="section-heading" style="margin:0;">
-          <h2>📂 资料分类</h2>
-        </div>
-        <input id="localFilter" class="local-filter" type="search" placeholder="筛选本课文件…" value="${escapeHtml(state.localQuery)}" />
-      </div>
-      <div id="courseContentArea"></div>
-    </section>
-
-    <section id="course-reviews" class="bento-card giscus-card">
-      <div class="section-heading">
-        <h2>💬 课程与任课老师评价</h2>
-        <a class="secondary-btn" href="https://github.com/${GISCUS_CONFIG.repo}/discussions" target="_blank" rel="noopener">前往 Discussions</a>
-      </div>
-      <div class="giscus-tip">
-        欢迎用 GitHub 账号在这里客观分享 <b>${escapeHtml(course.name)}</b> 的学习重点、考核方式、给分特点与任课老师评价，帮学弟学妹少走弯路。
-      </div>
+    <section id="course-reviews" class="section">
+      <h2 class="sub">课程讨论</h2>
       <div id="giscusMount"></div>
     </section>
   `;
-
-  document.getElementById("jumpReviewBtn").addEventListener("click", (e) => {
-    e.preventDefault();
-    document.getElementById("course-reviews").scrollIntoView({ behavior: "smooth" });
-  });
 
   document.getElementById("localFilter").addEventListener("input", (e) => {
     state.localQuery = e.target.value.trim().toLowerCase();
@@ -1942,39 +1991,45 @@ function renderCourse(course) {
 
 function renderCourseContent(course) {
   const area = document.getElementById("courseContentArea");
+  if (!area) return;
   const repoSemCode = (course.id || "").startsWith("2026/") ? "" : (course.id.split("/")[0] || "").split("-")[0];
   if (!FULL_CATALOG_READY && repoSemCode && !LOADED_SEMS.has(repoSemCode)) {
-    area.innerHTML = `<div class="empty-box"><h3>正在快速加载本学期目录…</h3><p>仅需几 KB，片刻即开并自动缓存</p></div>`;
+    area.innerHTML = `<p class="empty-line">正在加载目录…</p>`;
     ensureSemesterShard(repoSemCode);
     return;
   }
-  const allItems = [...course.files, ...course.large];
-  const contribs = getCourseContributors(course.id);
 
-  // If user typed a search query inside the course, search across ALL folders immediately
+  const contribs = getCourseContributors(course.id);
+  const allItems = [...(course.files || []), ...(course.large || [])];
+  const rendered = [];
+
+  // In-course filter across every folder and personal note
   if (state.localQuery) {
-    const contribFiles = [];
+    const kw = state.localQuery;
+    const contribItems = [];
     contribs.forEach((a) => {
       a.notes.forEach((nb) => {
-        (nb.files || []).forEach((f) => {
-          contribFiles.push({ ...f, b: `${a.grade}·${a.name}` });
-        });
+        (nb.files || []).forEach((f) => contribItems.push({ ...f, b: "个人笔记" }));
       });
     });
-    const matched = [...contribFiles, ...allItems].filter((it) =>
-      `${it.n} ${it.b}`.toLowerCase().includes(state.localQuery)
-    );
+    const matched = [...contribItems, ...allItems].filter((it) => `${it.n} ${it.b || ""}`.toLowerCase().includes(kw));
     if (!matched.length) {
-      area.innerHTML = `<div class="empty-box"><h3>没找到匹配文件</h3><p>换个关键词试试吧。</p></div>`;
+      area.innerHTML = `<p class="empty-line">没有匹配的文件。</p>`;
       return;
     }
     const slice = matched.slice(0, state.visibleLimit);
-    let mHtml = `<div class="file-list">${slice.map((it, i) => buildFileRowHtml(it, i)).join("")}</div>`;
+    const rowsHtml = slice
+      .map((it) => {
+        rendered.push(it);
+        return buildFileRowHtml(it, rendered.length - 1);
+      })
+      .join("");
+    let html = `<div class="file-list">${rowsHtml}</div>`;
     if (matched.length > state.visibleLimit) {
-      mHtml += `<div class="load-more-wrap"><button type="button" id="loadMoreSearchBtn" class="secondary-btn">展开更多（还有 ${matched.length - state.visibleLimit} 项）</button></div>`;
+      html += `<p class="muted-note"><button type="button" id="loadMoreSearchBtn" class="text-btn">显示更多（还有 ${matched.length - state.visibleLimit} 项）</button></p>`;
     }
-    area.innerHTML = mHtml;
-    bindFileRowEvents(area, slice);
+    area.innerHTML = html;
+    bindFileRowEvents(area, rendered);
     const mBtn = area.querySelector("#loadMoreSearchBtn");
     if (mBtn) {
       mBtn.addEventListener("click", () => {
@@ -1985,222 +2040,91 @@ function renderCourseContent(course) {
     return;
   }
 
-  // Level 0: Clean Folder Card View (just like local Explorer!)
-  if (!state.activeFolder) {
-    const folderCards = [];
-    FOLDER_META.forEach((fm) => {
-      const count = fm.key === "大包"
-        ? course.large.length
-        : course.files.filter((f) => f.b === fm.key).length;
-      const hasPersonal = fm.key === "笔记";
-      if (count === 0 && !hasPersonal) return;
+  if (!state.openKeys) state.openKeys = new Set();
+  if (!state.expandedNodes) state.expandedNodes = new Set();
 
-      folderCards.push(`
-        <button type="button" class="folder-card" data-folder="${fm.key}">
-          <span class="folder-ico ${fm.cls}" aria-hidden="true">${fm.icon}</span>
-          <span class="folder-info">
-            <span class="folder-name">${fm.title}</span>
-          </span>
-          <span class="folder-arrow">›</span>
-        </button>
-      `);
-    });
-
-    const totalCourseFiles = allItems.length + contribs.length;
-    if (totalCourseFiles === 0) {
-      area.innerHTML = `
-        <div class="folder-grid" style="margin-bottom:14px;">${folderCards.join("")}</div>
-        <div class="empty-box">
-          <h3>这门课暂时还没收录资料 🪴</h3>
-          <p>欢迎修读过本课的同学把课件、真题或个人笔记分享出来！</p>
-          <button type="button" class="ai-prompt-btn" id="emptyAiBtn">🤖 发给你的 AI</button>
-        </div>`;
-      const aiBtn = document.getElementById("emptyAiBtn");
-      if (aiBtn) aiBtn.addEventListener("click", () => copyText(buildAiContributePrompt(course.id), "✅ 已复制 AI 贡献指令！直接粘贴发给你的 AI 即可一键提 PR（让你的 AI 一键上传资料到仓库）"));
+  // Gather folders that have content; 笔记 always shows the personal-note zone
+  const folders = [];
+  FOLDER_META.forEach((fm) => {
+    if (fm.key === "大包") {
+      if ((course.large || []).length) folders.push({ fm, items: course.large });
+    } else if (fm.key === "笔记") {
+      folders.push({ fm, items: course.files.filter((f) => f.b === "笔记"), hasPersonal: true });
     } else {
-      area.innerHTML = `<div class="folder-grid">${folderCards.join("")}</div>`;
-    }
-
-    area.querySelectorAll(".folder-card").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        navigateHash(buildCourseHash(course.id, btn.dataset.folder, ""));
-      });
-    });
-    return;
-  }
-
-  // Level 1+: Inside a selected folder
-  const fMeta = FOLDER_META.find((x) => x.key === state.activeFolder) || FOLDER_META[0];
-  let html = buildBreadcrumbHtml(fMeta);
-
-  // Special personal notes contribution section inside 03-笔记与习题!
-  if (state.activeFolder === "笔记" && !state.activeSubdir) {
-    html += buildPersonalNotesHtml(course, contribs);
-  }
-
-  // Gather files in current folder & support subfolder drilling
-  const folderItems = state.activeFolder === "大包"
-    ? course.large
-    : course.files.filter((f) => f.b === state.activeFolder);
-
-  const prefix = state.activeSubdir ? `${state.activeSubdir}/` : "";
-  const subDirCounts = new Map();
-  const directFiles = [];
-
-  folderItems.forEach((it) => {
-    if (prefix && !it.n.startsWith(prefix)) return;
-    const rem = prefix ? it.n.slice(prefix.length) : it.n;
-    const slashIdx = rem.indexOf("/");
-    if (slashIdx > 0 && state.activeFolder !== "大包") {
-      const subName = rem.slice(0, slashIdx);
-      subDirCounts.set(subName, (subDirCounts.get(subName) || 0) + 1);
-    } else {
-      directFiles.push({ ...it, displayName: rem });
+      const items = course.files.filter((f) => f.b === fm.key);
+      if (items.length) folders.push({ fm, items });
     }
   });
 
-  const hasPublicNoteItems = subDirCounts.size > 0 || directFiles.length > 0;
-  if (state.activeFolder === "笔记" && !state.activeSubdir && hasPublicNoteItems) {
-    html += `<h3 class="section-subhead">📚 往届整理与公共习题</h3>`;
-  }
-
-  const isExamFolder = state.activeFolder === "真题";
-  const isSlidesFolder = state.activeFolder === "课件";
-  const examCatRank = { "期末试卷": 1, "期中试卷": 2, "专项题库": 3, "考研真题": 4 };
-  const extractLatestYear = (name) => {
-    const m4 = name.match(/(?:^|[^0-9])(199\d|20[012]\d)(?:[^0-9]|$)/g);
-    if (m4) {
-      const yrs = m4.map((s) => Number(s.replace(/\D/g, ""))).filter((y) => y >= 1990 && y <= 2035);
-      if (yrs.length) return Math.max(...yrs);
-    }
-    const m2 = name.match(/(?:^|[^0-9])(\d{2})[-~～—](\d{2})(?:[^0-9]|$)/);
-    if (m2) {
-      const a = Number(m2[1]), b = Number(m2[2]);
-      if (b === a + 1 && a >= 0 && a <= 35) return 2000 + b;
-    }
-    return 0;
-  };
-  const examRankTuple = (name) => {
-    if (examCatRank[name]) return [0, examCatRank[name], 0];
-    if (/^\d{4}年$/.test(name)) return [1, -parseInt(name, 10), 0];
-    if (name.includes("多年合集") || /^\d{4}[-~]\d{4}/.test(name)) return [2, 0, 0];
-    if (name.includes("未标注年份")) return [3, 0, 0];
-    const yr = extractLatestYear(name);
-    if (yr > 0) return [1, -yr, 1];
-    return [2, 0, 1];
-  };
-  const slideYearRank = (name) => {
-    if (/^\d{4}年$/.test(name)) return [0, -parseInt(name, 10)];
-    if (name.includes("未标注年份")) return [1, 0];
-    return [2, 0];
-  };
-  const compareNames = (a, b) => {
-    if (isExamFolder) {
-      const ra = examRankTuple(a);
-      const rb = examRankTuple(b);
-      for (let i = 0; i < 3; i++) {
-        if (ra[i] !== rb[i]) return ra[i] - rb[i];
+  if (state.activeFolder) {
+    state.openKeys.add(`f:${state.activeFolder}`);
+    if (state.activeSubdir) {
+      const parts = state.activeSubdir.split("/").filter(Boolean);
+      for (let i = 0; i < parts.length; i++) {
+        state.openKeys.add(`f:${state.activeFolder}/${parts.slice(0, i + 1).join("/")}`);
       }
-    } else if (isSlidesFolder && (/^\d{4}年$/.test(a) || /^\d{4}年$/.test(b) || a.includes("未标注年份") || b.includes("未标注年份"))) {
-      const ra = slideYearRank(a);
-      const rb = slideYearRank(b);
-      if (ra[0] !== rb[0]) return ra[0] - rb[0];
-      if (ra[1] !== rb[1]) return ra[1] - rb[1];
     }
-    return a.localeCompare(b, "zh-CN", { numeric: true });
-  };
-
-  if (subDirCounts.size > 0) {
-    const subCards = [...subDirCounts.entries()]
-      .sort((a, b) => compareNames(a[0], b[0]))
-      .map(
-        ([sname]) => `
-        <button type="button" class="subfolder-card" data-sub="${escapeHtml(prefix + sname)}">
-          <span class="subfolder-left">
-            <span class="subfolder-ico" aria-hidden="true">📁</span>
-            <span class="subfolder-name">${escapeHtml(sname)}</span>
-          </span>
-          <span class="folder-arrow">›</span>
-        </button>`
-      )
-      .join("");
-    html += `<div class="subfolder-grid">${subCards}</div>`;
+  }
+  if (state.focusAuthorId) state.openKeys.add("f:笔记");
+  if (state._openCourseId !== course.id) {
+    state._openCourseId = course.id;
+    if (folders.length === 1) state.openKeys.add(`f:${folders[0].fm.key}`);
   }
 
-  directFiles.sort((a, b) => compareNames(a.displayName, b.displayName));
-  const slice = directFiles.slice(0, state.visibleLimit);
-  if (slice.length > 0) {
-    html += `<div id="folderFileList" class="file-list">${slice.map((it, i) => buildFileRowHtml(it, i, it.displayName)).join("")}</div>`;
-    if (directFiles.length > state.visibleLimit) {
-      html += `<div class="load-more-wrap"><button type="button" id="loadMoreBtn" class="secondary-btn">展开更多（还有 ${directFiles.length - state.visibleLimit} 项）</button></div>`;
-    }
-  } else if (subDirCounts.size === 0 && state.activeFolder !== "笔记") {
-    html += `<div class="empty-box"><h3>该目录暂无文件</h3></div>`;
-  }
+  let html = `<div class="ftree"><ul class="ftree">`;
+  folders.forEach(({ fm, items, hasPersonal }) => {
+    const fkey = `f:${fm.key}`;
+    const isOpen = state.openKeys.has(fkey);
+    let inner = "";
 
+    if (hasPersonal) {
+      inner += `<li class="fitem fitem-block">${buildPersonalNotesHtml(course, contribs, rendered)}</li>`;
+    }
+
+    let cnt = items.length;
+    if (fm.key === "笔记") {
+      const personalCount = contribs.reduce((acc, a) => acc + a.notes.reduce((x, nb) => x + (nb.files || []).length, 0), 0);
+      cnt += personalCount;
+    }
+
+    if (fm.key === "大包") {
+      inner += items
+        .map((it) => {
+          rendered.push(it);
+          return `<li class="fitem">${buildFileRowHtml(it, rendered.length - 1)}</li>`;
+        })
+        .join("");
+    } else {
+      const tree = buildNameTree(items);
+      inner += renderTreeNodes(tree, fkey, rendered, fm.key);
+    }
+
+    html += `
+      <li class="dir">
+        <details data-key="${escapeHtml(fkey)}" ${isOpen ? "open" : ""}>
+          <summary><span class="fn">${escapeHtml(fm.title)}</span><span class="cnt">${cnt}</span></summary>
+          <ul>${inner}</ul>
+        </details>
+      </li>`;
+  });
+  html += `</ul></div>`;
   area.innerHTML = html;
 
-  // Bind breadcrumbs
-  const backRoot = area.querySelector("#crumbRoot");
-  if (backRoot) {
-    backRoot.addEventListener("click", () => {
-      navigateHash(buildCourseHash(course.id, null, ""));
+  bindCourseTreeEvents(area, course);
+  bindPersonalNotesEvents(area, course, contribs);
+  bindFileRowEvents(area, rendered);
+
+  if (state.activeFolder) {
+    const fk = state.activeSubdir ? `f:${state.activeFolder}/${state.activeSubdir}` : `f:${state.activeFolder}`;
+    area.querySelectorAll("details[data-key]").forEach((d) => {
+      if (d.dataset.key === fk) d.scrollIntoView({ block: "start" });
     });
   }
-  area.querySelectorAll(".crumb-sub").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      navigateHash(buildCourseHash(course.id, state.activeFolder, btn.dataset.sub));
-    });
-  });
-
-  // Bind subfolders
-  area.querySelectorAll(".subfolder-card").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      navigateHash(buildCourseHash(course.id, state.activeFolder, btn.dataset.sub));
-    });
-  });
-
-  // Bind personal notes events (grade tabs, avatar jump, AI button, personal file preview/download)
-  if (state.activeFolder === "笔记" && !state.activeSubdir) {
-    bindPersonalNotesEvents(area, course, contribs);
-  }
-
-  // Bind public file preview/download
-  const fListEl = area.querySelector("#folderFileList");
-  if (fListEl) bindFileRowEvents(fListEl, slice);
-
-  const moreBtn = area.querySelector("#loadMoreBtn");
-  if (moreBtn) {
-    moreBtn.addEventListener("click", () => {
-      state.visibleLimit += 60;
-      renderCourseContent(course);
-    });
-  }
+  state.activeFolder = null;
+  state.activeSubdir = "";
 }
 
-function buildBreadcrumbHtml(fMeta) {
-  let crumbs = `
-    <button type="button" id="crumbRoot" class="crumb-btn">← 全部文件夹</button>
-    <span class="crumb-sep">/</span>`;
-  if (!state.activeSubdir) {
-    crumbs += `<span class="crumb-current">${fMeta.icon} ${fMeta.title}</span>`;
-  } else {
-    crumbs += `<button type="button" class="crumb-btn crumb-sub" data-sub="">${fMeta.title}</button>`;
-    const parts = state.activeSubdir.split("/");
-    parts.forEach((seg, idx) => {
-      crumbs += `<span class="crumb-sep">/</span>`;
-      if (idx === parts.length - 1) {
-        crumbs += `<span class="crumb-current">📁 ${escapeHtml(seg)}</span>`;
-      } else {
-        const subPath = parts.slice(0, idx + 1).join("/");
-        crumbs += `<button type="button" class="crumb-btn crumb-sub" data-sub="${escapeHtml(subPath)}">${escapeHtml(seg)}</button>`;
-      }
-    });
-  }
-  return `<div class="breadcrumb-bar">${crumbs}</div>`;
-}
-
-function buildPersonalNotesHtml(course, contribs) {
+function buildPersonalNotesHtml(course, contribs, rendered = []) {
   const presentGrades = [...new Set(contribs.map((c) => c.grade).filter(Boolean))];
   const sortedGrades = [...new Set([...presentGrades, ...DEFAULT_GRADES])].sort((a, b) => b.localeCompare(a));
   const grades = ["全部年级", ...sortedGrades];
@@ -2217,16 +2141,12 @@ function buildPersonalNotesHtml(course, contribs) {
     )
     .join("");
 
+  const aiBtn = `<button type="button" class="text-btn" data-ai-course="${escapeHtml(course.id)}">复制上传指令</button>`;
+
   let bodyHtml = "";
   if (!filtered.length) {
-    bodyHtml = `
-      <div class="empty-box" style="padding:22px 16px;">
-        <h3>${state.activeNoteGrade === "全部年级" ? "还没有同学贡献本课个人笔记 ✍️" : `${escapeHtml(state.activeNoteGrade)}暂未收录个人笔记 ✍️`}</h3>
-        <p>点下方按钮复制指令发给你的 AI，自动帮你上传个人笔记并按年级展示头像，点击头像即可直达你的笔记区！</p>
-        <button type="button" class="ai-prompt-btn compact-ai" data-ai-course="${escapeHtml(course.id)}">🤖 发给你的 AI</button>
-      </div>`;
+    bodyHtml = `<p class="empty-line">暂无</p>`;
   } else {
-    // 1. Contributor avatar wall on top
     const avatarsHtml = filtered
       .map(
         (a) => `
@@ -2238,14 +2158,14 @@ function buildPersonalNotesHtml(course, contribs) {
       )
       .join("");
 
-    // 2. Each contributor's dedicated notes area below
-    let fileCounter = 0;
     const sectionsHtml = filtered
       .map((a) => {
         const rows = [];
         a.notes.forEach((nb) => {
           (nb.files || []).forEach((f) => {
-            rows.push(buildFileRowHtml({ ...f, b: "个人笔记" }, fileCounter++));
+            const item = { ...f, b: "个人笔记" };
+            rendered.push(item);
+            rows.push(buildFileRowHtml(item, rendered.length - 1));
           });
         });
         return `
@@ -2253,12 +2173,12 @@ function buildPersonalNotesHtml(course, contribs) {
             <div class="author-section-head">
               <div class="author-meta">
                 <img class="author-avatar-sm" src="${escapeHtml(a.avatar)}" alt="${escapeHtml(a.name)}" />
-                <span class="author-title">${escapeHtml(a.name)} 的笔记</span>
+                <span class="author-title">${escapeHtml(a.name)}</span>
                 <span class="author-grade-tag">${escapeHtml(a.grade)}</span>
               </div>
               <div class="author-head-links">
-                <a class="crumb-btn" href="#/contributor/${escapeHtml(encodeURIComponent(a.id))}">个人主页</a>
-                ${a.github ? `<a class="crumb-btn" href="${escapeHtml(a.github)}" target="_blank" rel="noopener">GitHub</a>` : ""}
+                <a href="#/contributor/${escapeHtml(encodeURIComponent(a.id))}">个人主页</a>
+                ${a.github ? `<a href="${escapeHtml(a.github)}" target="_blank" rel="noopener">GitHub</a>` : ""}
               </div>
             </div>
             <div class="file-list">${rows.join("")}</div>
@@ -2271,18 +2191,14 @@ function buildPersonalNotesHtml(course, contribs) {
       <div id="personalNotesFiles" class="author-notes-list">${sectionsHtml}</div>`;
   }
 
-  const headerAiBtn = filtered.length
-    ? `<button type="button" class="ai-prompt-btn compact-ai" data-ai-course="${escapeHtml(course.id)}">🤖 发给你的 AI</button>`
-    : "";
-
   return `
     <div class="personal-zone">
       <div class="personal-head">
-        <h3>✨ 个人笔记贡献区</h3>
-        ${headerAiBtn}
+        <h3>个人笔记</h3>
       </div>
       <div class="grade-pills">${gradeTabsHtml}</div>
       ${bodyHtml}
+      <p class="personal-upload">${aiBtn}</p>
     </div>`;
 }
 
@@ -2296,7 +2212,7 @@ function focusAuthorSection(authorId) {
   setTimeout(() => box.classList.remove("flash-highlight"), 1600);
 }
 
-function bindPersonalNotesEvents(area, course, contribs) {
+function bindPersonalNotesEvents(area, course) {
   area.querySelectorAll(".grade-pill").forEach((btn) => {
     btn.addEventListener("click", () => {
       state.activeNoteGrade = btn.dataset.grade;
@@ -2307,7 +2223,7 @@ function bindPersonalNotesEvents(area, course, contribs) {
 
   area.querySelectorAll("[data-ai-course]").forEach((btn) => {
     btn.addEventListener("click", () => {
-      copyText(buildAiContributePrompt(btn.dataset.aiCourse), "✅ 已复制 AI 贡献指令！直接粘贴发给你的 AI 即可一键提 PR（让你的 AI 一键上传资料到仓库）");
+      copyText(buildAiContributePrompt(btn.dataset.aiCourse), "已复制上传指令，发给你的 AI 即可上传资料并生成个人页");
     });
   });
 
@@ -2319,19 +2235,6 @@ function bindPersonalNotesEvents(area, course, contribs) {
       focusAuthorSection(aid);
     });
   });
-
-  // Bind preview & download for personal note files
-  const filtered = state.activeNoteGrade === "全部年级"
-    ? contribs
-    : contribs.filter((c) => c.grade === state.activeNoteGrade);
-  const flatPersonalFiles = [];
-  filtered.forEach((a) => {
-    a.notes.forEach((nb) => {
-      (nb.files || []).forEach((f) => flatPersonalFiles.push(f));
-    });
-  });
-  const pfWrap = area.querySelector("#personalNotesFiles");
-  if (pfWrap) bindFileRowEvents(pfWrap, flatPersonalFiles);
 }
 
 function bindFileRowEvents(container, items) {
@@ -2382,24 +2285,18 @@ function bindFileRowEvents(container, items) {
 
 function buildFileRowHtml(it, idx, overrideTitle = null) {
   const dlUrl = getEdgeUrl(it, true);
-  const previewBtn = canPreview(it)
-    ? `<button type="button" class="act-btn act-preview" data-idx="${idx}">👁️ 预览</button>`
-    : "";
-  const bucketTag = `<span class="bucket-mini ${it.r ? "is-large" : ""}">${it.r ? "教材大包" : escapeHtml(it.b)}</span>`;
   const shownName = overrideTitle || it.n;
-  const badgeCls = isHtmlItem(it) ? "k-code" : `k-${it.k}`;
-  const badgeText = isHtmlItem(it) ? "HTML" : kindLabel(it.k);
+  const sizeTxt = formatSize(it.s);
+  const nameHtml = canPreview(it)
+    ? `<button type="button" class="file-name act-preview" data-idx="${idx}" title="在线预览">${escapeHtml(shownName)}</button>`
+    : `<span class="file-name plain">${escapeHtml(shownName)}</span>`;
 
   return `
     <div class="file-row">
-      <div class="file-left">
-        <span class="kind-badge ${badgeCls}">${badgeText}</span>
-        ${bucketTag}
-        <span class="file-title">${escapeHtml(shownName)}</span>
-      </div>
-      <div class="file-actions">
-        ${previewBtn}
-        <a class="act-btn act-download" href="${escapeHtml(dlUrl)}">⬇ 下载</a>
+      <div class="file-main">${nameHtml}</div>
+      <div class="file-side">
+        ${sizeTxt ? `<span class="file-size">${sizeTxt}</span>` : ""}
+        <a class="file-dl act-download" href="${escapeHtml(dlUrl)}" target="_blank" rel="noopener" title="下载" aria-label="下载"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M4 20h16"/></svg></a>
       </div>
     </div>`;
 }
@@ -2407,18 +2304,14 @@ function buildFileRowHtml(it, idx, overrideTitle = null) {
 // ================= Contribute, Contributor Profile, Guide & Large Files Views =================
 function renderContribute() {
   const stage = document.getElementById("mainStage");
-
+  if (!stage) return;
   const students = CONTRIBUTORS.filter((a) => a.role !== "teacher");
   const teachers = CONTRIBUTORS.filter((a) => a.role === "teacher");
+  const countFiles = (a) => (a.notes || []).reduce((n, nb) => n + (nb.files || []).length, 0);
 
-  // Build grade-grouped Student Contributors Wall from live contributors.json
-  let studentWallHtml = "";
+  let studentsHtml = "";
   if (!students.length) {
-    studentWallHtml = `
-      <div class="empty-box">
-        <h3>虚位以待，欢迎成为首批贡献者</h3>
-        <p>提交资料或认领署名后，你的头像将按年级展示在这里，点击即可进入专属贡献者个人页。</p>
-      </div>`;
+    studentsHtml = `<p class="empty-line">还没有贡献者。提交第一份资料，这里就会出现你的名字。</p>`;
   } else {
     const byGrade = new Map();
     students.forEach((a) => {
@@ -2426,163 +2319,101 @@ function renderContribute() {
       if (!byGrade.has(g)) byGrade.set(g, []);
       byGrade.get(g).push(a);
     });
-    studentWallHtml = [...byGrade.entries()]
+    studentsHtml = [...byGrade.entries()]
       .sort((a, b) => b[0].localeCompare(a[0]))
       .map(([grade, list]) => {
-        const cards = list
+        const rows = list
           .map((a) => {
             const avatar = resolveAvatarUrl(a.avatar, a.id);
-            const hasMsg = Boolean(a.message && a.message.trim());
-            const isMaintainer = Boolean(a.roleLabel);
-            const avatarMarkup = isMaintainer
-              ? `<span class="author-avatar-wrap is-maintainer"><img class="author-avatar" src="${escapeHtml(avatar)}" alt="${escapeHtml(a.name || a.id)}" loading="lazy" /><span class="author-crest-pin" title="${escapeHtml(a.roleLabel)}" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="none"><path d="M12 2L4.5 5.2v5.8c0 5 3.2 9.5 7.5 11 4.3-1.5 7.5-6 7.5-11V5.2L12 2z" fill="#FDE047"/><path d="M13 6.8L8.8 12.6h3.1l-.9 4.6 4.2-5.8h-3.1l.9-4.6z" fill="#1E1B4B"/></svg></span></span>`
-              : `<img class="author-avatar" src="${escapeHtml(avatar)}" alt="${escapeHtml(a.name || a.id)}" loading="lazy" />`;
+            const cnt = countFiles(a);
+            const meta = [
+              a.roleLabel || "",
+              cnt ? `${cnt} 份资料` : "",
+              a.message && a.message.trim() ? "寄语" : "",
+            ]
+              .filter(Boolean)
+              .join(" · ");
             return `
-              <button type="button" class="author-chip" data-wall-author="${escapeHtml(a.id)}" title="查看 ${escapeHtml(a.name || a.id)} 的个人贡献主页">
-                ${avatarMarkup}
-                <span class="author-nick">${escapeHtml(a.name || a.id)}</span>
-                <span class="author-grade-tag">${escapeHtml(grade)}${hasMsg ? " 💌" : ""}</span>
-              </button>`;
+              <div class="person-row">
+                <img class="person-avatar" src="${escapeHtml(avatar)}" alt="${escapeHtml(a.name || a.id)}" loading="lazy" />
+                <button type="button" class="person-name" data-wall-author="${escapeHtml(a.id)}">${escapeHtml(a.name || a.id)}</button>
+                <span class="person-meta">${escapeHtml(meta)}</span>
+              </div>`;
           })
           .join("");
         return `
-          <div class="grade-wall-group">
-            <span class="cat-label cat-专选 grade-wall-title">${escapeHtml(grade)}</span>
-            <div class="avatar-wall" style="margin-bottom:0;">${cards}</div>
+          <div class="person-group">
+            <div class="person-group-title">${escapeHtml(grade)}</div>
+            <div class="person-list">${rows}</div>
           </div>`;
       })
       .join("");
   }
 
-  // Dedicated bottom "老师" section with distinct, adorable honey-sakura cards
-  const teacherCardsHtml = teachers.length
+  const teacherRows = teachers.length
     ? teachers
         .map((t) => {
           const avatar = resolveAvatarUrl(t.avatar, t.id);
-          const subText = t.title || (Array.isArray(t.research) && t.research.length ? t.research.slice(0, 2).join(" · ") : "特邀授业老师");
+          const sub = t.title || (Array.isArray(t.research) && t.research.length ? t.research.slice(0, 2).join(" · ") : "特邀老师");
           return `
-            <button type="button" class="teacher-chip" data-wall-author="${escapeHtml(t.id)}" title="查看 ${escapeHtml(t.name || t.id)} 的学术与招生主页">
-              <span class="teacher-chip-avatar-wrap">
-                <img class="teacher-chip-avatar" src="${escapeHtml(avatar)}" alt="${escapeHtml(t.name || t.id)}" loading="lazy" />
-                <span class="teacher-chip-hat" aria-hidden="true">🎓</span>
-              </span>
-              <span class="teacher-chip-body">
-                <span class="teacher-chip-name">${escapeHtml(t.name || t.id)}</span>
-                <span class="teacher-chip-sub">${escapeHtml(subText)}</span>
-                <span class="teacher-chip-cta">${t.homepage ? "学术与招生主页 →" : "查看共享资料 →"}</span>
-              </span>
-            </button>`;
+            <div class="person-row">
+              <img class="person-avatar" src="${escapeHtml(avatar)}" alt="${escapeHtml(t.name || t.id)}" loading="lazy" />
+              <button type="button" class="person-name" data-wall-author="${escapeHtml(t.id)}">${escapeHtml(t.name || t.id)}</button>
+              <span class="person-meta">${escapeHtml(sub)}</span>
+            </div>`;
         })
         .join("")
-    : `
-      <button type="button" id="teacherInviteCard" class="teacher-chip teacher-invite-chip" title="点击复制老师专属入驻 AI 指令">
-        <span class="teacher-chip-avatar-wrap teacher-invite-icon" aria-hidden="true">🎓</span>
-        <span class="teacher-chip-body">
-          <span class="teacher-chip-name">欢迎任课老师入驻</span>
-          <span class="teacher-chip-sub">共享新版课件，免费展示您的学术主页与课题组招生介绍</span>
-          <span class="teacher-chip-cta">📋 点击复制老师专属入驻 AI 指令</span>
-        </span>
-      </button>`;
-
-  const teacherHeaderExtra = teachers.length
-    ? `<button type="button" id="teacherPromptPill" class="teacher-prompt-pill" title="点击复制老师专属入驻 AI 指令">📋 老师入驻 AI 指令</button>`
-    : "";
-
-  const wallHtml = `
-    ${studentWallHtml}
-    <div class="grade-wall-group teacher-wall-group">
-      <div class="teacher-wall-head">
-        <span class="teacher-wall-title">🎓 老师</span>
-        ${teacherHeaderExtra}
-      </div>
-      <div class="teacher-wall-grid">${teacherCardsHtml}</div>
-    </div>`;
+    : `<div class="person-row">
+         <button type="button" id="teacherInviteCard" class="text-btn">老师入驻指令</button>
+       </div>`;
 
   stage.innerHTML = `
-    <section class="bento-card course-hero">
-      <div class="course-hero-left">
-        <h1>✨ 成为贡献者~欢迎共建</h1>
-      </div>
-    </section>
+    <h1>成为贡献者</h1>
+    <p class="lead">
+      <button type="button" id="mainAiCopyBtn" class="primary-btn">复制贡献指令</button>
+      <a class="secondary-btn" href="https://github.com/${CATALOG.repo}/issues/new" target="_blank" rel="noopener">提交 Issue</a>
+      ${teachers.length ? `<button type="button" id="teacherPromptPill" class="text-btn">老师入驻指令</button>` : ""}
+    </p>
 
-    <section class="bento-card">
-      <div class="section-heading">
-        <h2>三种参与方式</h2>
-      </div>
-      <div class="contrib-grid">
-        <div class="contrib-step">
-          <span class="cat-label cat-专必">01 · 补充资料</span>
-          <h3>上传课件、真题或笔记</h3>
-        </div>
-        <div class="contrib-step">
-          <span class="cat-label cat-专选">02 · 适配新年份</span>
-          <h3>同步最新培养方案变动</h3>
-        </div>
-        <div class="contrib-step">
-          <span class="cat-label cat-公必">03 · 老师入驻</span>
-          <h3>共享课件与展示招生主页</h3>
-        </div>
-      </div>
+    <h2 class="sub">QQ 群</h2>
+    <div class="qr-pair">
+      <button type="button" id="qqQrTrigger" class="qr-item" title="点击放大二维码">
+        <img src="./assets/qq-group-qr.png?v=72" alt="开源共创 QQ 群二维码" width="558" height="558" loading="lazy" />
+        <span class="qr-cap">开源共创群 ${QQ_GROUP}</span>
+      </button>
+      <button type="button" id="qqQrTrigger2" class="qr-item" title="点击放大二维码">
+        <img src="./assets/qq-group-qr-2.png?v=72" alt="往年资料 QQ 群二维码" width="558" height="558" loading="lazy" />
+        <span class="qr-cap">往年资料群 ${QQ_GROUP_2}</span>
+      </button>
+    </div>
+    <p class="muted-note">
+      复制群号：<button type="button" id="copyQqBtn" class="text-btn">${QQ_GROUP}</button> ·
+      <button type="button" id="copyQqBtn2" class="text-btn">${QQ_GROUP_2}</button>
+    </p>
 
-      <div class="qq-card" id="contribAiBox">
-        <div class="qq-left">
-          <h3>💬 加入交流与资料群</h3>
-          <div class="qq-row">
-            <button type="button" id="copyQqBtn" class="qq-num-pill" title="点击复制开源共创 QQ 群号">共创群：${QQ_GROUP} 📋</button>
-            <button type="button" id="copyQqBtn2" class="qq-num-pill qq-pill-alt" title="点击复制往年资料 QQ 群号">资料群：${QQ_GROUP_2} 📋</button>
-          </div>
-          <p class="ai-explain">想一键上传课件、真题或笔记？点下方按钮复制指令发给你的 AI，自动整理提 PR，还会生成带寄语的专属贡献者个人页：</p>
-          <div class="contrib-actions">
-            <button type="button" id="mainAiCopyBtn" class="ai-prompt-btn">🤖 发给你的 AI</button>
-            <a class="secondary-btn" href="https://github.com/${CATALOG.repo}/issues/new" target="_blank" rel="noopener">📝 提交 Issue</a>
-          </div>
-        </div>
-        <div class="qq-qr-pair">
-          <button type="button" id="qqQrTrigger" class="qq-qr-wrap" title="点击放大开源共创群二维码">
-            <picture>
-              <source srcset="./assets/qq-group-qr.webp?v=33" type="image/webp" />
-              <img class="qq-qr-img" src="./assets/qq-group-qr.jpg?v=33" alt="WHU-EIS 开源共创 QQ 群二维码 1075072637" width="720" height="1279" loading="lazy" />
-            </picture>
-          </button>
-          <button type="button" id="qqQrTrigger2" class="qq-qr-wrap" title="点击放大电信地空资料群二维码">
-            <picture>
-              <source srcset="./assets/qq-group-qr-2.webp" type="image/webp" />
-              <img class="qq-qr-img" src="./assets/qq-group-qr-2.jpg" alt="WHU 电信地空往年资料 QQ 群二维码 730283593" width="720" height="1278" loading="lazy" />
-            </picture>
-          </button>
-        </div>
-      </div>
-    </section>
+    <h2 class="sub">贡献者</h2>
+    <div id="wallMount">${studentsHtml}</div>
 
-    <section class="bento-card">
-      <div class="section-heading">
-        <h2>💖 贡献者致谢墙</h2>
-      </div>
-      <div id="wallMount">${wallHtml}</div>
-    </section>
+    <h2 class="sub">老师</h2>
+    <div class="person-group"><div class="person-list">${teacherRows}</div></div>
   `;
 
   document.getElementById("mainAiCopyBtn").addEventListener("click", () => {
-    copyText(buildAiContributePrompt(), "✅ 已复制 AI 贡献指令！直接粘贴发给你的 AI 即可一键提 PR 并生成你的专属个人页");
+    copyText(buildAiContributePrompt(), "已复制贡献指令，发给你的 AI 即可提交 PR 并生成个人页");
   });
-
   const copyTeacherPrompt = () => {
-    copyText(buildAiTeacherPrompt(), "✅ 已复制老师入驻 AI 指令！发给 AI 即可上传课件并生成专属学术与招生主页");
+    copyText(buildAiTeacherPrompt(), "已复制老师入驻指令，发给 AI 即可上传课件并生成学术与招生主页");
   };
-
-  document.getElementById("copyQqBtn").addEventListener("click", () => copyText(QQ_GROUP, `✅ 已复制共创群号 ${QQ_GROUP}`));
-  document.getElementById("copyQqBtn2").addEventListener("click", () => copyText(QQ_GROUP_2, `✅ 已复制资料群号 ${QQ_GROUP_2}`));
-
+  document.getElementById("copyQqBtn").addEventListener("click", () => copyText(QQ_GROUP, `已复制群号 ${QQ_GROUP}`));
+  document.getElementById("copyQqBtn2").addEventListener("click", () => copyText(QQ_GROUP_2, `已复制群号 ${QQ_GROUP_2}`));
   document.getElementById("qqQrTrigger").addEventListener("click", () => {
-    openQrLightbox("./assets/qq-group-qr.jpg?v=33", `WHU-EIS 开源共创 QQ 群（${QQ_GROUP}）`);
+    openQrLightbox("./assets/qq-group-qr.png?v=72", `WHU-EIS 开源共创 QQ 群（${QQ_GROUP}）`);
   });
   document.getElementById("qqQrTrigger2").addEventListener("click", () => {
-    openQrLightbox("./assets/qq-group-qr-2.jpg", `WHU 电信地空往年资料群（${QQ_GROUP_2}）`);
+    openQrLightbox("./assets/qq-group-qr-2.png?v=72", `WHU 电信地空往年资料群（${QQ_GROUP_2}）`);
   });
-
   const teacherInviteCard = document.getElementById("teacherInviteCard");
   if (teacherInviteCard) teacherInviteCard.addEventListener("click", copyTeacherPrompt);
-
   const teacherPromptPill = document.getElementById("teacherPromptPill");
   if (teacherPromptPill) teacherPromptPill.addEventListener("click", copyTeacherPrompt);
 
@@ -2596,19 +2427,16 @@ function renderContribute() {
 
 function renderContributorProfile(authorId) {
   const stage = document.getElementById("mainStage");
+  if (!stage) return;
   const author = CONTRIBUTORS.find(
     (c) => c.id === authorId || (c.id && c.id.toLowerCase() === String(authorId || "").toLowerCase())
   );
 
   if (!author) {
     stage.innerHTML = `
-      <div class="profile-back-row">
-        <a class="friends-entry-btn" href="#/contribute">← 返回贡献者致谢墙</a>
-      </div>
-      <section class="bento-card empty-box">
-        <h3>暂未找到这位贡献者的主页</h3>
-        <p>可能是最新合并的贡献正在同步，请返回致谢墙稍后刷新查看。</p>
-      </section>`;
+      <div class="profile-back-row"><a href="#/contribute">← 贡献者</a></div>
+      <h1>未找到贡献者</h1>
+      <p class="empty-line">该贡献者可能尚未同步，请稍后刷新或返回贡献者列表。</p>`;
     return;
   }
 
@@ -2622,125 +2450,83 @@ function renderContributorProfile(authorId) {
   const msgText = (author.message || "").trim();
   const recruitText = (author.recruitment || "").trim();
 
-  const buildCrestSvg = (uid) =>
-    `<svg class="badge-crest-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><defs><linearGradient id="${uid}" x1="4" y1="2" x2="20" y2="22" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#FEF08A"/><stop offset="55%" stop-color="#F59E0B"/><stop offset="100%" stop-color="#F472B6"/></linearGradient></defs><path d="M12 2L4.5 5.2v5.8c0 5 3.2 9.5 7.5 11 4.3-1.5 7.5-6 7.5-11V5.2L12 2z" fill="url(#${uid})" stroke="#FEF9C3" stroke-width="1.5" stroke-linejoin="round"/><path d="M13 6.8L8.8 12.6h3.1l-.9 4.6 4.2-5.8h-3.1l.9-4.6z" fill="#1E1B4B"/></svg>`;
-
   const badgesHtml = isTeacher
-    ? `
-      <span class="profile-badge profile-badge--teacher">🎓 特邀授业老师</span>
-      ${author.title ? `<span class="profile-badge profile-badge--gold">${escapeHtml(author.title)}</span>` : ""}
-    `
-    : `
-      <span class="profile-badge profile-badge--grade">${escapeHtml(author.grade || "贡献者")}</span>
-      ${isMaintainer ? `<span class="profile-badge profile-badge--maintainer">${buildCrestSvg("crestBadgeGrad")}<span>${escapeHtml(author.roleLabel)}</span></span>` : ""}
-    `;
+    ? `<span class="profile-badge profile-badge--teacher">特邀老师</span>${author.title ? `<span class="profile-badge">${escapeHtml(author.title)}</span>` : ""}`
+    : `<span class="profile-badge">${escapeHtml(author.grade || "贡献者")}</span>${isMaintainer ? `<span class="profile-badge profile-badge--maintainer">${escapeHtml(author.roleLabel)}</span>` : ""}`;
 
-  const homepageBtnLabel = author.homepageLabel || (isTeacher ? "🎓 学术与招生主页 ↗" : "🌐 个人主页 ↗");
-  const actionsHtml = `
-    ${safeHomepage ? `<a class="primary-btn small-btn ${isTeacher ? "teacher-cta-btn" : ""}" href="${escapeHtml(safeHomepage)}" target="_blank" rel="noopener">${escapeHtml(homepageBtnLabel)}</a>` : ""}
-    ${safeGithub ? `<a class="secondary-btn small-btn" href="${escapeHtml(safeGithub)}" target="_blank" rel="noopener">GitHub 主页</a>` : ""}
-  `;
+  const homepageLabel = author.homepageLabel || (isTeacher ? "学术与招生主页" : "个人主页");
+  const actionsHtml = [
+    safeHomepage ? `<a class="primary-btn small-btn" href="${escapeHtml(safeHomepage)}" target="_blank" rel="noopener">${escapeHtml(homepageLabel)}</a>` : "",
+    safeGithub ? `<a class="secondary-btn small-btn" href="${escapeHtml(safeGithub)}" target="_blank" rel="noopener">GitHub</a>` : "",
+  ].join("");
 
-  const messageSectionHtml = msgText
-    ? `
-      <section class="bento-card profile-message-card ${isTeacher ? "profile-message-card--teacher" : ""}">
-        <div class="profile-message-head">
-          <span class="profile-message-pill">${isTeacher ? "💌 老师寄语" : "💌 对学弟学妹的话"}</span>
-        </div>
-        <blockquote class="profile-message-text">${escapeHtml(msgText)}</blockquote>
-      </section>`
+  const messageHtml = msgText
+    ? `<blockquote class="quote-block">${escapeHtml(msgText)}<span class="quote-note">${isTeacher ? "老师寄语" : "寄语"}</span></blockquote>`
     : "";
 
-  const teacherPromoHtml =
-    isTeacher && (researchTags.length || recruitText || safeHomepage)
-      ? `
-      <section class="bento-card teacher-promo-card">
-        <div class="section-heading">
-          <h2>🔬 学术方向与课题组招生介绍</h2>
-          ${safeHomepage ? `<a class="friends-entry-btn comp-entry-btn" href="${escapeHtml(safeHomepage)}" target="_blank" rel="noopener">访问官方主页 ↗</a>` : ""}
-        </div>
-        ${
-          researchTags.length
-            ? `<div class="teacher-research-tags">${researchTags.map((t) => `<span class="teacher-research-pill">${escapeHtml(t)}</span>`).join("")}</div>`
-            : ""
-        }
-        ${recruitText ? `<p class="teacher-recruit-text">${escapeHtml(recruitText)}</p>` : ""}
-      </section>`
-      : "";
+  const teacherHtml = isTeacher && (researchTags.length || recruitText)
+    ? `
+      <h2 class="sub">学术方向与招生</h2>
+      ${researchTags.length ? `<div class="teacher-research-tags">${researchTags.map((t) => `<span class="teacher-research-pill">${escapeHtml(t)}</span>`).join("")}</div>` : ""}
+      ${recruitText ? `<p class="teacher-recruit-text">${escapeHtml(recruitText)}</p>` : ""}`
+    : "";
 
   const flatFiles = [];
-  let notesSectionHtml = "";
+  let notesHtml = "";
   if (notes.length) {
     const groupsHtml = notes
       .map((nb) => {
         const cId = nb.course || "";
         const courseObj = cId ? findCourseForRoute(cId) : null;
-        const cLabel = cId === "00-培养方案与指南" ? "📘 培养方案与指南" : (courseObj ? `${courseObj.semLabel} · ${courseObj.name}` : cId || "公共资料");
+        const cLabel = cId === "00-培养方案与指南" ? "培养方案与指南" : (courseObj ? `${courseObj.semLabel} · ${courseObj.name}` : cId || "公共资料");
         const courseHref = cId === "00-培养方案与指南" ? "#/guide" : (cId ? `#/course/${encodeURIComponent(cId)}` : "");
-        const rows = (nb.files || []).map((f) => {
-          const idx = flatFiles.length;
-          const item = { ...f, b: isTeacher ? "老师课件" : "贡献资料" };
-          flatFiles.push(item);
-          return buildFileRowHtml(item, idx);
-        });
+        const rows = (nb.files || [])
+          .map((f) => {
+            const item = { ...f, b: isTeacher ? "老师课件" : "贡献资料" };
+            flatFiles.push(item);
+            return buildFileRowHtml(item, flatFiles.length - 1);
+          })
+          .join("");
         return `
           <div class="profile-contrib-group">
             <div class="profile-contrib-head">
-              ${courseHref ? `<a class="profile-course-link" href="${courseHref}">${escapeHtml(cLabel)} →</a>` : `<span class="profile-course-link">${escapeHtml(cLabel)}</span>`}
+              ${courseHref ? `<a class="profile-course-link" href="${escapeHtml(courseHref)}">${escapeHtml(cLabel)}</a>` : `<span class="profile-course-link">${escapeHtml(cLabel)}</span>`}
               ${nb.title ? `<h3 class="profile-contrib-title">${escapeHtml(nb.title)}</h3>` : ""}
             </div>
-            <div class="file-list">${rows.join("")}</div>
+            <div class="file-list">${rows}</div>
           </div>`;
       })
       .join("");
-
-    notesSectionHtml = `
-      <section class="bento-card">
-        <div class="section-heading">
-          <h2>${isTeacher ? "📚 共享课程资料" : "📚 贡献的资料清单"}</h2>
-        </div>
-        <div id="profileFilesMount" class="profile-contrib-list">${groupsHtml}</div>
-      </section>`;
+    notesHtml = `
+      <h2 class="sub">${isTeacher ? "共享资料" : "贡献的资料"}</h2>
+      <div id="profileFilesMount" class="profile-contrib-list">${groupsHtml}</div>`;
   } else {
-    const customSummary = (author.summary || "").trim();
-    notesSectionHtml = `
-      <section class="bento-card profile-thanks-card">
-        <h3>💖 感谢共建 WHU · EIS 开源资料站</h3>
-        <p>${escapeHtml(customSummary || `${author.name || author.id} 参与了本仓库公共课程资料整理、分类或校对工作，欢迎前往 GitHub 查看贡献记录。`)}</p>
-      </section>`;
+    const summary = (author.summary || "").trim();
+    notesHtml = summary ? `<h2 class="sub">贡献</h2><p class="lead">${escapeHtml(summary)}</p>` : "";
   }
 
   stage.innerHTML = `
-    <div class="profile-back-row">
-      <a class="friends-entry-btn" href="#/contribute">← 返回贡献者致谢墙</a>
-    </div>
-
-    <section class="bento-card profile-hero ${isTeacher ? "profile-hero--teacher" : ""}">
-      <div class="profile-avatar-wrap ${isTeacher ? "is-teacher" : isMaintainer ? "is-maintainer" : ""}">
-        <img class="profile-avatar" src="${escapeHtml(avatar)}" alt="${escapeHtml(author.name || author.id)}" />
-        ${isTeacher ? `<span class="profile-avatar-hat" aria-hidden="true">🎓</span>` : isMaintainer ? `<span class="profile-avatar-crest" title="${escapeHtml(author.roleLabel)}" aria-hidden="true">${buildCrestSvg("crestAvatarGrad")}</span>` : ""}
-      </div>
-      <div class="profile-info">
+    <div class="profile-back-row"><a href="#/contribute">← 贡献者</a></div>
+    <div class="profile-head">
+      <div class="profile-main">
         <div class="profile-name-row">
           <h1>${escapeHtml(author.name || author.id)}</h1>
           <div class="profile-badges">${badgesHtml}</div>
         </div>
         ${actionsHtml.trim() ? `<div class="profile-actions">${actionsHtml}</div>` : ""}
       </div>
-    </section>
-
-    ${messageSectionHtml}
-    ${teacherPromoHtml}
-    ${notesSectionHtml}
+      <img class="profile-avatar" src="${escapeHtml(avatar)}" alt="${escapeHtml(author.name || author.id)}" />
+    </div>
+    ${messageHtml}
+    ${teacherHtml}
+    ${notesHtml}
   `;
 
   const mount = document.getElementById("profileFilesMount");
-  if (mount && flatFiles.length) {
-    bindFileRowEvents(mount, flatFiles);
-  }
+  if (mount && flatFiles.length) bindFileRowEvents(mount, flatFiles);
 }
 
-function openQrLightbox(src = "./assets/qq-group-qr.jpg?v=33", title = `WHU-EIS 开源共创 QQ 群（${QQ_GROUP}）`) {
+function openQrLightbox(src = "./assets/qq-group-qr.png?v=72", title = `WHU-EIS 开源共创 QQ 群（${QQ_GROUP}）`) {
   galleryState = { items: [], index: -1 };
   const modal = document.getElementById("viewerModal");
   document.getElementById("viewerTitle").textContent = title;
@@ -2763,6 +2549,7 @@ function openQrLightbox(src = "./assets/qq-group-qr.jpg?v=33", title = `WHU-EIS 
 
 function renderCompetitions(activeTier = "全部") {
   const stage = document.getElementById("mainStage");
+  if (!stage) return;
   const tiers = ["全部", ...COMPETITION_GROUPS.map((g) => g.code)];
   const pillsHtml = tiers
     .map((t) => {
@@ -2775,40 +2562,37 @@ function renderCompetitions(activeTier = "全部") {
     ? COMPETITION_GROUPS
     : COMPETITION_GROUPS.filter((g) => g.code === activeTier);
 
-  const cardsHtml = visibleGroups
-    .map((grp) => {
-      const chips = grp.items
+  const bodyRows = visibleGroups
+    .map((grp) =>
+      grp.items
         .map(
           (it) => `
-          <button type="button" class="mini-course-chip ${grp.tagCls}" data-comp-id="${escapeHtml(it.id)}">
-            ${escapeHtml(it.name)}${it.host ? " · 院办" : ""}
-          </button>`
+          <tr>
+            <td class="comp-link">
+              <a href="#/competition/${encodeURIComponent(it.id)}">${escapeHtml(it.name)}</a>${it.host ? `<span class="host-note">院办</span>` : ""}
+            </td>
+            <td class="tier-cell">${escapeHtml(grp.tier)}</td>
+            <td class="num">${escapeHtml(grp.maxLabel)}</td>
+          </tr>`
         )
-        .join("");
-      return `
-        <div class="sem-bento">
-          <div class="sem-bento-title">
-            <span>${escapeHtml(grp.tier)}</span>
-            <span class="cat-label ${grp.tagCls}">${escapeHtml(grp.maxLabel)}</span>
-          </div>
-          <div class="chip-wrap">${chips}</div>
-        </div>`;
-    })
+        .join("")
+    )
     .join("");
 
   stage.innerHTML = `
-    <section class="bento-card course-hero">
-      <div class="course-hero-left">
-        <h1>🏆 学科竞赛</h1>
-        <span class="big-tag cat-专选">2026 届推免细则目录</span>
-      </div>
-      <button type="button" id="compListPolicyBtn" class="friends-entry-btn">📄 推免竞赛加分细则</button>
-    </section>
-
-    <section class="bento-card">
-      <div class="grade-pills" style="margin-bottom:16px;">${pillsHtml}</div>
-      <div class="comp-grid">${cardsHtml}</div>
-    </section>
+    <h1>学科竞赛</h1>
+    <div class="grade-pills">${pillsHtml}</div>
+    <table class="comp-table">
+      <thead>
+        <tr>
+          <th>竞赛</th>
+          <th style="width:110px">级别</th>
+          <th class="num" style="width:150px">加分上限</th>
+        </tr>
+      </thead>
+      <tbody>${bodyRows}</tbody>
+    </table>
+    <p class="muted-note"><button type="button" id="compListPolicyBtn" class="text-btn">推免加分细则原件</button></p>
   `;
 
   stage.querySelectorAll("[data-tier-tab]").forEach((btn) => {
@@ -2818,64 +2602,41 @@ function renderCompetitions(activeTier = "全部") {
     });
   });
 
-  stage.querySelectorAll("[data-comp-id]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      navigateHash(`#/competition/${encodeURIComponent(btn.dataset.compId)}`);
-    });
-  });
-
   document.getElementById("compListPolicyBtn").addEventListener("click", () => openViewer(COMPETITION_POLICY_PDF));
 }
 
 function renderCompetition(comp) {
   const stage = document.getElementById("mainStage");
+  if (!stage) return;
   const compFiles = (CATALOG.competitions && CATALOG.competitions[comp.id]) || [];
-  const hostTag = comp.host ? `<span class="big-tag comp-host-tag">学院承办 · 有参赛分</span>` : "";
+  const ruleText = [
+    comp.rule,
+    comp.extra,
+    comp.host ? "本赛事由电子信息学院承办，成功参赛未获奖可按细则计 0.05 分/项（最多 2 项）。" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
 
   const filesHtml = compFiles.length
     ? `<div id="compFileList" class="file-list">${compFiles.map((it, i) => buildFileRowHtml(it, i)).join("")}</div>`
-    : `<div class="empty-box">
-        <h3>暂未收录本赛事备赛资料 🏆</h3>
-        <p>欢迎获奖或参赛过的同学把历年赛题、备赛教程、硬件/代码模板或经验总结分享出来！</p>
-        <button type="button" class="ai-prompt-btn" id="compAiBtn">🤖 发给你的 AI</button>
-      </div>`;
+    : `<p class="empty-line">暂无备赛资料。<button type="button" class="text-btn" id="compAiBtn">复制上传指令</button></p>`;
 
   stage.innerHTML = `
-    <section class="bento-card course-hero">
-      <div class="course-hero-left">
-        <h1>${escapeHtml(comp.name)}</h1>
-        <span class="big-tag ${comp.tagCls}">${escapeHtml(comp.tier)}</span>
-        ${hostTag}
-      </div>
-      <a href="#/competitions" class="friends-entry-btn">← 全部竞赛</a>
-    </section>
+    <div class="profile-back-row"><a href="#/competitions">← 学科竞赛</a></div>
+    <h1>${escapeHtml(comp.name)}</h1>
 
-    <section class="bento-card">
-      <div class="section-heading">
-        <h2>🏅 推免加分标准（2026 届细则）</h2>
-        <button type="button" id="compPolicyPreviewBtn" class="friends-entry-btn">📄 查看细则原件</button>
-      </div>
-      <div class="comp-score-grid">
-        <div class="comp-score-box">
-          <span class="cat-label cat-专必">国家级奖项</span>
-          <p>${escapeHtml(comp.national)}</p>
-        </div>
-        <div class="comp-score-box">
-          <span class="cat-label cat-公必">省部级奖项</span>
-          <p>${escapeHtml(comp.provincial)}</p>
-        </div>
-      </div>
-      <div class="notice-pill" style="margin-top:12px;">
-        ${escapeHtml(comp.rule)}${comp.extra ? " " + escapeHtml(comp.extra) : ""}${comp.host ? " 本赛事由电子信息学院承办，成功参赛未获奖可按细则计 0.05 分/项（最多 2 项）。" : ""}
-      </div>
-    </section>
+    <h2 class="sub">推免加分</h2>
+    <table class="rule-table">
+      <tbody>
+        <tr><th>国家级</th><td>${escapeHtml(comp.national)}</td></tr>
+        <tr><th>省部级</th><td>${escapeHtml(comp.provincial)}</td></tr>
+        <tr><th>说明</th><td>${escapeHtml(ruleText)}</td></tr>
+      </tbody>
+    </table>
+    <p class="muted-note"><button type="button" id="compPolicyPreviewBtn" class="text-btn">推免加分细则原件</button></p>
 
-    <section class="bento-card">
-      <div class="section-heading">
-        <h2>📂 赛题与备赛资料</h2>
-      </div>
-      ${filesHtml}
-    </section>
+    <h2 class="sub">备赛资料</h2>
+    ${filesHtml}
   `;
 
   document.getElementById("compPolicyPreviewBtn").addEventListener("click", () => openViewer(COMPETITION_POLICY_PDF));
@@ -2886,10 +2647,7 @@ function renderCompetition(comp) {
     const aiBtn = document.getElementById("compAiBtn");
     if (aiBtn) {
       aiBtn.addEventListener("click", () =>
-        copyText(
-          buildAiContributePrompt(`09-学科竞赛/${comp.name}`),
-          "✅ 已复制 AI 贡献指令！直接粘贴发给你的 AI 即可一键上传本赛事资料"
-        )
+        copyText(buildAiContributePrompt(`09-学科竞赛/${comp.name}`), "已复制上传指令，发给你的 AI 即可补充本赛事资料")
       );
     }
   }
@@ -2897,129 +2655,114 @@ function renderCompetition(comp) {
 
 function renderFriends() {
   const stage = document.getElementById("mainStage");
-  const cardsHtml = FRIEND_LINKS.map(
+  if (!stage) return;
+
+  const rows = FRIEND_LINKS.map(
     (item) => `
-    <article class="friend-card">
-      <div class="friend-head">
-        <a class="friend-avatar-link" href="${escapeHtml(item.github)}" target="_blank" rel="noopener" title="访问 ${escapeHtml(item.author)} 的 GitHub 主页">
-          <img class="friend-avatar" src="${escapeHtml(item.avatar)}" alt="${escapeHtml(item.author)}" />
-        </a>
-        <div class="friend-meta">
-          <div class="friend-title-row">
-            <h3>${escapeHtml(item.name)}</h3>
-            <span class="cat-label ${item.tagCls}">${escapeHtml(item.tag)}</span>
-          </div>
-          <div class="friend-author-row">
-            <span class="friend-author-name">${escapeHtml(item.author)}</span>
-            <span class="friend-handle">@${escapeHtml(item.handle)}</span>
-          </div>
-        </div>
-      </div>
-      <p class="friend-desc">${escapeHtml(item.desc)}</p>
-      <div class="friend-actions">
-        <a class="primary-btn small-btn" href="${escapeHtml(item.url)}" target="_blank" rel="noopener">${escapeHtml(item.btnLabel)}</a>
-        <a class="secondary-btn small-btn" href="${escapeHtml(item.github)}" target="_blank" rel="noopener">GitHub 主页</a>
-      </div>
-    </article>`
+    <li>
+      <a href="${escapeHtml(item.url)}" target="_blank" rel="noopener">${escapeHtml(item.name)}</a>
+      <span class="furl">${escapeHtml(item.desc)}</span>
+      <span class="furl">${escapeHtml(item.tag)} · @${escapeHtml(item.author)}${item.github ? ` · <a href="${escapeHtml(item.github)}" target="_blank" rel="noopener">GitHub</a>` : ""}</span>
+    </li>`
   ).join("");
 
   stage.innerHTML = `
-    <section class="bento-card course-hero">
-      <div class="course-hero-left">
-        <h1>🔗 友情链接</h1>
-        <span class="big-tag cat-专选">WHU 开源学习社区</span>
-      </div>
-    </section>
+    <h1 class="title-right">友链</h1>
+    <ul class="flist">${rows}</ul>
 
-    <section class="bento-card">
-      <div class="friends-grid">${cardsHtml}</div>
-    </section>
-
-    <section class="bento-card friend-invite-card">
-      <div class="friend-invite-text">
-        <h3>✨ 欢迎交换友链</h3>
-        <p>如果你也在维护武大课程资料站、个人开源笔记或学习仓库，欢迎加群或提 Issue 一起联动！</p>
-      </div>
-      <div class="friend-invite-actions">
-        <button type="button" id="friendsCopyQqBtn" class="qq-num-pill">共创群：${QQ_GROUP} 📋</button>
-        <a class="secondary-btn" href="https://github.com/${CATALOG.repo}/issues/new" target="_blank" rel="noopener">📝 提交 Issue</a>
-      </div>
-    </section>
+    <h2 class="sub title-right">QQ 群</h2>
+    <div class="qr-pair align-right">
+      <button type="button" id="friendsQr1" class="qr-item" title="点击放大二维码">
+        <img src="./assets/qq-group-qr.png?v=72" alt="开源共创 QQ 群二维码" width="558" height="558" loading="lazy" />
+        <span class="qr-cap">开源共创群 ${QQ_GROUP}</span>
+      </button>
+      <button type="button" id="friendsQr2" class="qr-item" title="点击放大二维码">
+        <img src="./assets/qq-group-qr-2.png?v=72" alt="往年资料 QQ 群二维码" width="558" height="558" loading="lazy" />
+        <span class="qr-cap">往年资料群 ${QQ_GROUP_2}</span>
+      </button>
+    </div>
   `;
 
-  const qqBtn = document.getElementById("friendsCopyQqBtn");
-  if (qqBtn) {
-    qqBtn.addEventListener("click", () => copyText(QQ_GROUP, `✅ 已复制共创群号 ${QQ_GROUP}`));
-  }
+  document.getElementById("friendsQr1").addEventListener("click", () => {
+    openQrLightbox("./assets/qq-group-qr.png?v=72", `WHU-EIS 开源共创 QQ 群（${QQ_GROUP}）`);
+  });
+  document.getElementById("friendsQr2").addEventListener("click", () => {
+    openQrLightbox("./assets/qq-group-qr-2.png?v=72", `WHU 电信地空往年资料群（${QQ_GROUP_2}）`);
+  });
 }
 
 function renderGuide() {
   const stage = document.getElementById("mainStage");
+  if (!stage) return;
   const items = CATALOG.guide || [];
+  const groups = new Map();
+  items.forEach((it, idx) => {
+    const g = it.b || "其他";
+    if (!groups.has(g)) groups.set(g, []);
+    groups.get(g).push({ it, idx });
+  });
+  const titleOf = { "指南": "指南与方案", "模板": "实验报告模板" };
+  const inner = [...groups.entries()]
+    .map(([g, list], gi) => {
+      const rows = list
+        .map(({ it, idx }) => `<li class="fitem">${buildFileRowHtml(it, idx)}</li>`)
+        .join("");
+      return `
+        <li class="dir">
+          <details data-guide="${gi}" ${gi === 0 ? "open" : ""}>
+            <summary><span class="fn">${escapeHtml(titleOf[g] || g)}</span><span class="cnt">${list.length}</span></summary>
+            <ul>${rows}</ul>
+          </details>
+        </li>`;
+    })
+    .join("");
+
   stage.innerHTML = `
-    <section class="bento-card course-hero">
-      <div class="course-hero-left">
-        <h1>📘 培养方案与通用模板</h1>
-        <span class="big-tag cat-公必">全院通用</span>
-      </div>
-    </section>
-    <section class="bento-card">
-      <div id="guideList" class="file-list">
-        ${items.map((it, i) => buildFileRowHtml(it, i)).join("")}
-      </div>
-    </section>
+    <h1>培养方案与通用模板</h1>
+    <div id="guideList" class="ftree"><ul class="ftree">${inner}</ul></div>
   `;
   bindFileRowEvents(document.getElementById("guideList"), items);
 }
 
 function renderLargeFiles() {
   const stage = document.getElementById("mainStage");
+  if (!stage) return;
   const allLarge = [];
   ALL_COURSES.forEach((c) => {
-    c.large.forEach((f) => allLarge.push({ ...f, courseName: c.name, searchKey: `${c.name} ${f.n}`.toLowerCase() }));
+    (c.large || []).forEach((f) => {
+      allLarge.push({ ...f, courseName: c.name, searchKey: `${c.name} ${f.n}`.toLowerCase() });
+    });
   });
+
   stage.innerHTML = `
-    <section class="bento-card course-hero">
-      <div class="course-hero-left">
-        <h1>📦 超大教材与合集直链</h1>
-        <span class="big-tag cat-专选">边缘加速下载</span>
-      </div>
-      <a class="secondary-btn" href="https://github.com/${CATALOG.repo}/releases/tag/${CATALOG.releaseTag}" target="_blank" rel="noopener">打开 Release 页</a>
-    </section>
-    <section class="bento-card">
-      <div class="filter-bar">
-        <div class="section-heading" style="margin:0;">
-          <h2>📚 全部大文件</h2>
-        </div>
-        <input id="largeFilter" class="local-filter" type="search" placeholder="筛选课程或教材名…" />
-      </div>
-      <div id="largeList" class="file-list"></div>
-    </section>
+    <h1>教材大包</h1>
+    <input id="largeFilter" class="search-inline" type="search" placeholder="筛选课程或教材…" />
+    <div id="largeList" class="file-list"></div>
   `;
 
   const paintLarge = (q = "") => {
     const kw = q.trim().toLowerCase();
     const list = kw ? allLarge.filter((it) => it.searchKey.includes(kw)) : allLarge;
     const el = document.getElementById("largeList");
+    if (!el) return;
     if (!FULL_CATALOG_READY) {
-      el.innerHTML = `<div class="empty-box"><h3>正在同步大文件列表…</h3></div>`;
+      el.innerHTML = `<p class="empty-line">正在加载大文件列表…</p>`;
       return;
     }
     if (!list.length) {
-      el.innerHTML = `<div class="empty-box"><h3>没找到匹配的大文件</h3><p>换个关键词试试吧。</p></div>`;
+      el.innerHTML = `<p class="empty-line">${kw ? "没有找到匹配的大文件。" : "暂无教材大包。"}</p>`;
       return;
     }
     el.innerHTML = list
       .map(
         (it) => `
       <div class="file-row">
-        <div class="file-left">
-          <span class="kind-badge k-${it.k}">${kindLabel(it.k)}</span>
-          <span class="bucket-mini is-large">${escapeHtml(it.courseName)}</span>
-          <span class="file-title">${escapeHtml(it.n)}</span>
+        <div class="file-main">
+          <span class="file-name plain">${escapeHtml(it.n)}</span><span class="file-course">${escapeHtml(it.courseName)}</span>
         </div>
-        <div class="file-actions">
-          <a class="act-btn act-download" href="${escapeHtml(getEdgeUrl(it, true))}">⬇ 极速下载</a>
+        <div class="file-side">
+          ${formatSize(it.s) ? `<span class="file-size">${formatSize(it.s)}</span>` : ""}
+          <a class="file-dl act-download" href="${escapeHtml(getEdgeUrl(it, true))}" target="_blank" rel="noopener" title="下载" aria-label="下载"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M4 20h16"/></svg></a>
         </div>
       </div>`
       )
@@ -3059,10 +2802,14 @@ function mountGiscus(term) {
 
 // ================= Global Search =================
 function handleGlobalSearch(q) {
-  const dd = document.getElementById("searchDropdown");
+  const panel = document.getElementById("searchPanel");
+  const stage = document.getElementById("mainStage");
+  if (!panel || !stage) return;
   const kw = q.trim().toLowerCase();
   if (!kw) {
-    dd.classList.add("hidden");
+    panel.classList.add("hidden");
+    panel.innerHTML = "";
+    stage.classList.remove("hidden");
     return;
   }
   if (!FULL_CATALOG_READY) ensureFullCatalogLoaded();
@@ -3106,67 +2853,78 @@ function handleGlobalSearch(q) {
     return extra;
   };
 
-  const matchedCourses = searchCoursePool.filter((c) =>
-    matchAll(`${c.name} ${courseAliasStr(c.name)} ${c.cat} ${c.semLabel}`.toLowerCase())
-  ).slice(0, 8);
+  const matchedCourses = searchCoursePool
+    .filter((c) => matchAll(`${c.name} ${courseAliasStr(c.name)} ${c.cat} ${c.semLabel}`.toLowerCase()))
+    .slice(0, 10);
 
-  const matchedComps = ALL_COMPETITIONS.filter((cp) => matchAll(cp.searchKey)).slice(0, 6);
+  const matchedComps = ALL_COMPETITIONS.filter((cp) => matchAll(cp.searchKey)).slice(0, 8);
+  const matchedFiles = ALL_FILES_FLAT.filter((f) => matchAll(f.searchKey)).slice(0, 30);
 
-  const matchedFiles = ALL_FILES_FLAT.filter((f) => matchAll(f.searchKey)).slice(0, 20);
+  stage.classList.add("hidden");
+  panel.classList.remove("hidden");
 
   if (!matchedCourses.length && !matchedComps.length && !matchedFiles.length) {
-    dd.innerHTML = `<div class="empty-box" style="padding:18px;"><h3>没找到匹配内容</h3><p>换个关键词试试，比如“信号”“电赛”“2024”。</p></div>`;
-    dd.classList.remove("hidden");
+    panel.innerHTML = `
+      <h1>搜索</h1>
+      <div class="sr-meta-head">“${escapeHtml(kw)}” 无匹配结果</div>`;
     return;
   }
 
-  let html = "";
+  let html = `<h1>搜索</h1>`;
+  html += `<div class="sr-meta-head">“${escapeHtml(kw)}” · 课程 ${matchedCourses.length} · 学科竞赛 ${matchedComps.length} · 资料 ${matchedFiles.length}</div>`;
+
   if (matchedCourses.length) {
-    html += `<span class="sr-group-title">课程</span>`;
+    html += `<div class="sr-group-title">课程</div><div class="sr-list">`;
     html += matchedCourses
       .map(
         (c) => `
         <button type="button" class="sr-item" data-type="course" data-cid="${escapeHtml(c.id)}">
-          <span class="sr-name">📚 ${escapeHtml(c.name)}</span>
-          <span class="sr-course-pill cat-${c.cat}">${c.cat} · ${escapeHtml(c.semLabel)}</span>
+          <span class="sr-name">${escapeHtml(c.name)}</span>
+          <span class="sr-meta">${escapeHtml(c.cat || "")}${c.semLabel ? " · " + escapeHtml(c.semLabel) : ""}</span>
         </button>`
       )
       .join("");
+    html += `</div>`;
   }
 
   if (matchedComps.length) {
-    html += `<span class="sr-group-title">学科竞赛</span>`;
+    html += `<div class="sr-group-title">学科竞赛</div><div class="sr-list">`;
     html += matchedComps
       .map(
         (cp) => `
         <button type="button" class="sr-item" data-type="comp" data-comp-id="${escapeHtml(cp.id)}">
-          <span class="sr-name">🏆 ${escapeHtml(cp.name)}</span>
-          <span class="sr-course-pill ${cp.tagCls}">${escapeHtml(cp.tier)}</span>
+          <span class="sr-name">${escapeHtml(cp.name)}</span>
+          <span class="sr-meta">${escapeHtml(cp.tier)}</span>
         </button>`
       )
       .join("");
+    html += `</div>`;
   }
 
   if (matchedFiles.length) {
-    html += `<span class="sr-group-title">资料文件</span>`;
+    html += `<div class="sr-group-title">资料</div><div class="sr-list">`;
     html += matchedFiles
       .map(
         (f, i) => `
         <button type="button" class="sr-item" data-type="file" data-fidx="${i}">
-          <span class="sr-name">${kindLabel(f.k)} · ${escapeHtml(f.n)}</span>
-          <span class="sr-course-pill">${escapeHtml(f.courseName)}</span>
+          <span class="sr-name">${escapeHtml(f.n)}</span>
+          <span class="sr-meta">${escapeHtml(f.courseName || "")}${f.b ? " · " + escapeHtml(f.b) : ""}</span>
         </button>`
       )
       .join("");
+    html += `</div>`;
   }
 
-  dd.innerHTML = html;
-  dd.classList.remove("hidden");
+  panel.innerHTML = html;
 
-  dd.querySelectorAll(".sr-item").forEach((btn) => {
+  panel.querySelectorAll(".sr-item").forEach((btn) => {
     btn.addEventListener("click", () => {
-      dd.classList.add("hidden");
-      document.getElementById("globalSearch").value = "";
+      const input = document.getElementById("globalSearch");
+      if (input) input.value = "";
+      panel.classList.add("hidden");
+      panel.innerHTML = "";
+      stage.classList.remove("hidden");
+
       if (btn.dataset.type === "course") {
         navigateHash(`#/course/${encodeURIComponent(btn.dataset.cid)}`);
       } else if (btn.dataset.type === "comp") {
@@ -4168,9 +3926,10 @@ function closeViewer() {
 
 // ================= Controls & Events =================
 function closeMobileSidebar() {
-  document.getElementById("sidebar").classList.remove("open");
-  document.getElementById("sidebarBackdrop").classList.add("hidden");
-  if (document.getElementById("viewerModal").classList.contains("hidden")) {
+  const sb = document.getElementById("sidebar");
+  if (sb) sb.classList.remove("open");
+  const vm = document.getElementById("viewerModal");
+  if (vm && vm.classList.contains("hidden")) {
     document.body.style.overflow = "";
   }
 }
@@ -4182,35 +3941,23 @@ function bindGlobalEvents() {
     e.preventDefault();
     navigateHash("#/");
   });
-  document.getElementById("homeNavBtn").addEventListener("click", (e) => {
-    e.preventDefault();
-    navigateHash("#/");
-  });
-  document.getElementById("contributeNavBtn").addEventListener("click", (e) => {
-    e.preventDefault();
-    navigateHash("#/contribute");
-  });
 
-  const yearBtn = document.getElementById("yearBtn");
-  const yearMenu = document.getElementById("yearMenu");
-  yearBtn.addEventListener("click", (e) => {
-    e.stopPropagation();
-    const isHidden = yearMenu.classList.contains("hidden");
-    yearMenu.classList.toggle("hidden", !isHidden);
-    yearBtn.setAttribute("aria-expanded", String(isHidden));
-  });
-  yearMenu.querySelectorAll(".year-opt").forEach((opt) => {
-    opt.addEventListener("click", () => {
-      state.activeYear = opt.dataset.year;
+  const yearSelect = document.getElementById("yearSelect");
+  if (yearSelect) {
+    yearSelect.addEventListener("change", () => {
+      state.activeYear = yearSelect.value;
       localStorage.setItem("whu_eis_year", state.activeYear);
       updateYearPickerUI();
-      closeYearMenu();
       handleHashRoute();
     });
-  });
-  document.addEventListener("click", (e) => {
-    if (!e.target.closest(".year-picker-wrap")) closeYearMenu();
-  });
+  }
+  const semSelect = document.getElementById("semSelect");
+  if (semSelect) {
+    semSelect.addEventListener("change", () => {
+      state.activeSemId = semSelect.value;
+      renderSidebar();
+    });
+  }
 
   document.getElementById("openGuideBtn").addEventListener("click", () => {
     closeMobileSidebar();
@@ -4221,21 +3968,8 @@ function bindGlobalEvents() {
     navigateHash("#/large");
   });
 
-  document.getElementById("menuToggle").addEventListener("click", () => {
-    document.getElementById("sidebar").classList.add("open");
-    document.getElementById("sidebarBackdrop").classList.remove("hidden");
-    document.body.style.overflow = "hidden";
-  });
-  document.getElementById("closeSidebar").addEventListener("click", closeMobileSidebar);
-  document.getElementById("sidebarBackdrop").addEventListener("click", closeMobileSidebar);
-
   const searchInput = document.getElementById("globalSearch");
   searchInput.addEventListener("input", (e) => handleGlobalSearch(e.target.value));
-  document.addEventListener("click", (e) => {
-    if (!e.target.closest(".search-wrap")) {
-      document.getElementById("searchDropdown").classList.add("hidden");
-    }
-  });
   document.addEventListener("keydown", (e) => {
     const modalOpen = !document.getElementById("viewerModal").classList.contains("hidden");
     const inInput = document.activeElement && (document.activeElement.tagName === "INPUT" || document.activeElement.tagName === "TEXTAREA");
@@ -4243,10 +3977,14 @@ function bindGlobalEvents() {
       e.preventDefault();
       searchInput.focus();
     } else if (e.key === "Escape") {
-      document.getElementById("searchDropdown").classList.add("hidden");
       closeYearMenu();
       closeMobileSidebar();
-      if (modalOpen) closeViewer();
+      if (modalOpen) {
+        closeViewer();
+      } else if (searchInput.value) {
+        resetSearchUI();
+        searchInput.blur();
+      }
     } else if (modalOpen && galleryState.items.length > 1 && !inInput) {
       if (e.key === "ArrowLeft") {
         e.preventDefault();
