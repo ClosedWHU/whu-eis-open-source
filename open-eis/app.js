@@ -1948,11 +1948,8 @@ function renderHome() {
 
   stage.innerHTML = `
     <h1>课程</h1>
-    <div class="home-sem-head">
-      <button type="button" id="homeSemPrev" class="sem-switch-btn" aria-label="上一学期" title="上一学期">‹</button>
-      <h2 class="sub home-sem-title">${escapeHtml(sem.label)}</h2>
-      <button type="button" id="homeSemNext" class="sem-switch-btn" aria-label="下一学期" title="下一学期">›</button>
-    </div>
+    <button type="button" id="homeSemPrev" class="sem-edge sem-edge-prev" aria-label="上一学期" title="上一学期">‹</button>
+    <h2 class="sub home-sem-title">${escapeHtml(sem.label)}</h2>
     <table class="dir-table">
       <thead>
         <tr>
@@ -1963,6 +1960,7 @@ function renderHome() {
       </thead>
       <tbody>${rows}</tbody>
     </table>
+    <button type="button" id="homeSemNext" class="sem-edge sem-edge-next" aria-label="下一学期" title="下一学期">›</button>
   `;
 
   const stepSemester = (delta) => {
