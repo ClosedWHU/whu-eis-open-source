@@ -145,10 +145,10 @@ input:focus-visible {
 .header-nav {
   flex: 1;
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: flex-end;
   gap: 26px;
-  padding: 0 30px;
+  padding: 0 30px 14px;
 }
 .header-nav .nav-pill {
   padding: 4px 0;
