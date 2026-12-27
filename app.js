@@ -2464,13 +2464,13 @@ function renderContributorProfile(authorId) {
     ? `<span class="profile-badge profile-badge--teacher">特邀老师</span>${author.title ? `<span class="profile-badge">${escapeHtml(author.title)}</span>` : ""}`
     : `<span class="profile-badge">${escapeHtml(author.grade || "贡献者")}</span>${isMaintainer ? `<span class="profile-badge profile-badge--maintainer">${escapeHtml(author.roleLabel)}</span>` : ""}`;
 
-  const homepageLabel = author.homepageLabel || (isTeacher ? "学术与招生主页" : "个人主页");
+  const homepageLabel = isTeacher ? (author.homepageLabel || "学术与招生主页") : (author.homepageLabel || "Homepage");
   const safeZhihu = author.zhihu && /^https?:\/\//i.test(author.zhihu) ? author.zhihu : "";
   // 注意：href 只放在属性里，页面可见文本只显示平台名称，不显示具体链接
   const actionsHtml = [
     safeHomepage ? `<a class="primary-btn small-btn" href="${escapeHtml(safeHomepage)}" target="_blank" rel="noopener">${escapeHtml(homepageLabel)}</a>` : "",
     safeGithub ? `<a class="secondary-btn small-btn" href="${escapeHtml(safeGithub)}" target="_blank" rel="noopener">GitHub</a>` : "",
-    safeZhihu ? `<a class="secondary-btn small-btn" href="${escapeHtml(safeZhihu)}" target="_blank" rel="noopener">知乎</a>` : "",
+    safeZhihu ? `<a class="secondary-btn small-btn" href="${escapeHtml(safeZhihu)}" target="_blank" rel="noopener">Zhihu</a>` : "",
   ].join("");
 
   const messageHtml = msgText
