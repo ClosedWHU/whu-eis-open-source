@@ -1212,22 +1212,39 @@ function indexContributorFiles() {
   });
 }
 
+// 用线上 contributors.json 的列表做补充，但本地 data/contributors.json 中已有的字段（如 zhihu / homepage）优先，避免被线上旧数据覆盖
+function mergeContributorsPreferLocal(localList, remoteList) {
+  const byId = new Map();
+  (localList || []).forEach((a) => { if (a && a.id) byId.set(a.id, a); });
+  (remoteList || []).forEach((r) => {
+    if (!r || !r.id) return;
+    const l = byId.get(r.id);
+    if (!l) { byId.set(r.id, r); return; }
+    const merged = { ...r, ...l };
+    if (Array.isArray(l.notes) && l.notes.length) merged.notes = l.notes;
+    byId.set(r.id, merged);
+  });
+  return [...byId.values()];
+}
+
 function refreshLiveContributorsInBackground() {
   fetch(`${EDGE_PROXY_ORIGIN}/api/file?path=contributors.json`)
+    .catch(() => null)
     .then((r) => (r.ok ? r.json() : null))
     .then((data) => {
       if (!data || !Array.isArray(data.contributors) || !data.contributors.length) return;
+      const merged = mergeContributorsPreferLocal(CONTRIBUTORS, data.contributors);
       const oldSig = JSON.stringify(CONTRIBUTORS);
-      const newSig = JSON.stringify(data.contributors);
+      const newSig = JSON.stringify(merged);
       if (oldSig !== newSig) {
-        data.contributors.forEach((a) => {
+        merged.forEach((a) => {
           (a.notes || []).forEach((nb) => {
             (nb.files || []).forEach((f) => {
               f._fromLive = true;
             });
           });
         });
-        CONTRIBUTORS = data.contributors;
+        CONTRIBUTORS = merged;
         indexContributorFiles();
         if (state.mode === "contribute" || state.mode === "contributor" || (state.mode === "course" && state.activeFolder === "笔记")) {
           handleHashRoute();
