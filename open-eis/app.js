@@ -1924,44 +1924,56 @@ function renderHome() {
   const stage = document.getElementById("mainStage");
   if (!stage) return;
   const sems = getActiveSemesters();
-  let totalCourses = 0;
-  let totalFiles = 0;
+  if (!sems.length) {
+    stage.innerHTML = `<h1>课程</h1><p class="empty-line">暂无课程数据。</p>`;
+    return;
+  }
+  // Keep the home semester in sync with the left sidebar semester picker
+  if (!sems.some((s) => s.id === state.activeSemId)) state.activeSemId = sems[0].id;
+  const semIndex = sems.findIndex((s) => s.id === state.activeSemId);
+  const sem = sems[semIndex];
 
-  const sectionsHtml = sems
-    .map((sem) => {
-      totalCourses += sem.courses.length;
-      const rows = sem.courses
-        .map((c) => {
-          const n = courseFileCount(c);
-          totalFiles += n;
-          const size = courseTotalSize(c);
-          return `
-            <tr>
-              <td><a href="#/course/${encodeURIComponent(c.id)}">${escapeHtml(c.name)}</a></td>
-              <td class="num">${n || "—"}</td>
-              <td class="num">${size || "—"}</td>
-            </tr>`;
-        })
-        .join("");
+  const rows = sem.courses
+    .map((c) => {
+      const n = courseFileCount(c);
+      const size = courseTotalSize(c);
       return `
-        <h2 class="sub">${escapeHtml(sem.label)}</h2>
-        <table class="dir-table">
-          <thead>
-            <tr>
-              <th style="width:56%">课程</th>
-              <th class="num" style="width:16%">文件</th>
-              <th class="num" style="width:20%">大小</th>
-            </tr>
-          </thead>
-          <tbody>${rows}</tbody>
-        </table>`;
+        <tr>
+          <td><a href="#/course/${encodeURIComponent(c.id)}">${escapeHtml(c.name)}</a></td>
+          <td class="num">${n || "—"}</td>
+          <td class="num">${size || "—"}</td>
+        </tr>`;
     })
     .join("");
 
   stage.innerHTML = `
     <h1>课程</h1>
-    ${sectionsHtml}
+    <div class="home-sem-head">
+      <button type="button" id="homeSemPrev" class="sem-switch-btn" aria-label="上一学期" title="上一学期">‹</button>
+      <h2 class="sub home-sem-title">${escapeHtml(sem.label)}</h2>
+      <button type="button" id="homeSemNext" class="sem-switch-btn" aria-label="下一学期" title="下一学期">›</button>
+    </div>
+    <table class="dir-table">
+      <thead>
+        <tr>
+          <th style="width:56%">课程</th>
+          <th class="num" style="width:16%">文件</th>
+          <th class="num" style="width:20%">大小</th>
+        </tr>
+      </thead>
+      <tbody>${rows}</tbody>
+    </table>
   `;
+
+  const stepSemester = (delta) => {
+    const next = sems[(semIndex + delta + sems.length) % sems.length];
+    if (!next) return;
+    state.activeSemId = next.id;
+    renderSidebar();
+    renderHome();
+  };
+  document.getElementById("homeSemPrev").addEventListener("click", () => stepSemester(-1));
+  document.getElementById("homeSemNext").addEventListener("click", () => stepSemester(1));
 }
 
 // ================= Course View (Folder Browser + Personal Notes Zone) =================
@@ -2732,7 +2744,7 @@ function renderLargeFiles() {
   });
 
   stage.innerHTML = `
-    <h1>教材大包</h1>
+    <h1>教材包</h1>
     <input id="largeFilter" class="search-inline" type="search" placeholder="筛选课程或教材…" />
     <div id="largeList" class="file-list"></div>
   `;
@@ -2747,7 +2759,7 @@ function renderLargeFiles() {
       return;
     }
     if (!list.length) {
-      el.innerHTML = `<p class="empty-line">${kw ? "没有找到匹配的大文件。" : "暂无教材大包。"}</p>`;
+      el.innerHTML = `<p class="empty-line">${kw ? "没有找到匹配的大文件。" : "暂无教材包。"}</p>`;
       return;
     }
     el.innerHTML = list
@@ -3964,6 +3976,10 @@ function bindGlobalEvents() {
       state.activeYear = yearSelect.value;
       localStorage.setItem("whu_eis_year", state.activeYear);
       updateYearPickerUI();
+      // Snap active semester back into the newly selected year's range
+      const sems = getActiveSemesters();
+      if (sems.length && !sems.some((s) => s.id === state.activeSemId)) state.activeSemId = sems[0].id;
+      renderSidebar();
       handleHashRoute();
     });
   }
@@ -3972,6 +3988,7 @@ function bindGlobalEvents() {
     semSelect.addEventListener("change", () => {
       state.activeSemId = semSelect.value;
       renderSidebar();
+      if (state.mode === "home") renderHome();
     });
   }
 
