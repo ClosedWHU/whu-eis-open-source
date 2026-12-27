@@ -7,18 +7,17 @@
 **武汉大学电子信息学院本科课程共享资料库**
 
 <p>
-  <a href="https://189324.xyz/"><img src="https://img.shields.io/badge/在线资料站-189324.xyz_国内加速主站-10B981?style=for-the-badge&logo=alibabacloud&logoColor=white" alt="189324.xyz 国内加速主站" /></a>
-  <a href="https://whu-eis-courseware.pages.dev/"><img src="https://img.shields.io/badge/备用站1-Cloudflare_Pages-F38020?style=for-the-badge&logo=cloudflarepages&logoColor=white" alt="Cloudflare Pages 备用站" /></a>
-  <a href="https://wensikai439.github.io/whu-eis-open-source/"><img src="https://img.shields.io/badge/备用站2-GitHub_Pages-FF5C8A?style=for-the-badge&logo=githubpages&logoColor=white" alt="GitHub Pages 备用站" /></a>
-  <a href="./LARGE_FILES.md"><img src="https://img.shields.io/badge/超大教材包-Releases-3B82F6?style=for-the-badge&logo=github&logoColor=white" alt="超大文件下载" /></a>
-  <a href="./CONTRIBUTING.md"><img src="https://img.shields.io/badge/交流共建-QQ群_1075072637-6366F1?style=for-the-badge" alt="QQ 群 1075072637" /></a>
+  <a href="https://189324.xyz/"><img src="https://img.shields.io/badge/在线资料站-189324.xyz-10B981?style=for-the-badge&logo=alibabacloud&logoColor=white" alt="189324.xyz 在线资料站" /></a>
+  <a href="./09-%E5%AD%A6%E7%A7%91%E7%AB%9E%E8%B5%9B/"><img src="https://img.shields.io/badge/学科竞赛-推免加分目录-FF5C8A?style=for-the-badge" alt="推免学科竞赛目录" /></a>
+  <a href="./LARGE_FILES.md"><img src="https://img.shields.io/badge/超大教材包-Releases-3B82F6?style=for-the-badge&logo=github&logoColor=white" alt="超大教材包下载" /></a>
+  <a href="./CONTRIBUTING.md"><img src="https://img.shields.io/badge/开源共创-QQ群_1075072637-6366F1?style=for-the-badge" alt="QQ 群 1075072637" /></a>
 </p>
 
 <p>
   <a href="#项目简介">项目简介</a> ·
   <a href="#致谢">致谢</a> ·
   <a href="#课程一览">课程一览</a> ·
-  <a href="#下载方式">下载方式</a> ·
+  <a href="#使用与下载">使用与下载</a> ·
   <a href="#共建与署名声明">共建与署名</a>
 </p>
 
@@ -27,13 +26,13 @@
 </div>
 
 > [!TIP]
-> **推荐使用在线资料站**：前往 [**189324.xyz**](https://189324.xyz/)（阿里云边缘加速主站，或访问 [Cloudflare 备用线路](https://whu-eis-courseware.pages.dev/) / [GitHub Pages 备用线路](https://wensikai439.github.io/whu-eis-open-source/)），支持全站关键词秒搜、PDF / Word / 交互笔记在线浏览、高速下载以及课程与任课老师评价。
+> **推荐使用在线资料站**：访问 [**189324.xyz**](https://189324.xyz/)（备用线路：[Cloudflare Pages](https://whu-eis-courseware.pages.dev/) · [GitHub Pages](https://wensikai439.github.io/whu-eis-open-source/)），支持全站关键词秒搜、PDF / Word / 互动网页在线阅览、高速下载，以及课程与任课老师评价。
 
 ---
 
 ## 项目简介
 
-本仓库为武汉大学电子信息学院（WHU-EIS）本科课程开源共享资料库，依据学院本科培养方案归档，覆盖大一至大四全部学期的课件讲义、历年真题、复习笔记及实验代码，旨在沉淀历届学习资料，为后续年级同学提供清晰、便捷的学习参考。
+本仓库为武汉大学电子信息学院（WHU-EIS）本科课程开源共享资料库，依据学院本科培养方案分类归档，覆盖大一至大四全部学期的课件讲义、历年真题、复习笔记及实验代码，旨在沉淀历届学习资料，为后续年级同学提供清晰、便捷的学习参考。
 
 > [!NOTE]
 > **署名与版权声明**：本仓库收录的部分历年试卷、笔记与习题资料来源于历届同学及公开学习群分享，整理时暂未能逐一核实出处。**如有部分资料的作者可以联系到，我们将及时补充署名**；若原作者不希望公开收录或涉及版权问题，请随时通过 [GitHub Issue](https://github.com/wensikai439/whu-eis-open-source/issues) 或 QQ 群 `1075072637` 联系维护者，核实后将第一时间移除。
@@ -46,42 +45,41 @@
 
 <table>
   <tr>
-    <td align="center" width="120">
+    <td align="center" valign="top" width="128">
       <a href="https://github.com/afterRain-2005">
-        <img src="https://github.com/afterRain-2005.png?size=120" width="60" height="60" alt="afterRain-2005" /><br />
+        <img src="https://github.com/afterRain-2005.png?size=128" width="64" height="64" alt="afterRain-2005" /><br />
         <sub><b>afterRain</b></sub>
       </a><br />
       <sub><a href="https://diveintoeis.github.io">DiveIntoEIS</a></sub>
     </td>
-    <td align="center" width="120">
+    <td align="center" valign="top" width="128">
       <a href="https://github.com/wweiyi2004">
-        <img src="https://github.com/wweiyi2004.png?size=120" width="60" height="60" alt="wweiyi2004" /><br />
+        <img src="https://github.com/wweiyi2004.png?size=128" width="64" height="64" alt="wweiyi2004" /><br />
         <sub><b>wweiyi</b></sub>
       </a><br />
       <sub><a href="https://github.com/wweiyi2004/whu-eis-ai-materials">AI 试点班资料</a></sub>
     </td>
-    <td align="center" width="120">
+    <td align="center" valign="top" width="128">
       <a href="https://github.com/relie-711">
-        <img src="./assets/avatars/khg6djmzk6-png.jpg" width="60" height="60" alt="relie-711" /><br />
+        <img src="./assets/avatars/khg6djmzk6-png.jpg" width="64" height="64" alt="relie-711" /><br />
         <sub><b>relie-</b></sub>
       </a>
     </td>
-    <td align="center" width="120">
+    <td align="center" valign="top" width="128">
       <a href="https://github.com/Hetu-108">
-        <img src="https://github.com/Hetu-108.png?size=120" width="60" height="60" alt="Hetu-108" /><br />
+        <img src="https://github.com/Hetu-108.png?size=128" width="64" height="64" alt="Hetu-108" /><br />
         <sub><b>麻花</b></sub>
       </a>
     </td>
-    <td align="center" width="120">
+    <td align="center" valign="top" width="128">
       <a href="https://github.com/dandelion096">
-        <img src="./assets/avatars/dandelion096.jpg" width="60" height="60" alt="dandelion096" /><br />
+        <img src="https://github.com/dandelion096.png?size=128" width="64" height="64" alt="dandelion096" /><br />
         <sub><b>dandelion096</b></sub>
-      </a><br />
-      <sub>2025级 · 竞赛分级校对</sub>
+      </a>
     </td>
-    <td align="center" width="120">
+    <td align="center" valign="top" width="128">
       <a href="https://github.com/gogelashvilishushanik-commits">
-        <img src="./assets/avatars/gogelashvilishushanik-commits.jpg" width="60" height="60" alt="gogelashvilishushanik-commits" /><br />
+        <img src="./assets/avatars/gogelashvilishushanik-commits.jpg" width="64" height="64" alt="gogelashvilishushanik-commits" /><br />
         <sub><b>神圣的资本家</b></sub>
       </a>
     </td>
@@ -89,9 +87,9 @@
 </table>
 
 <!-- 后续新增贡献者时，按以下格式在上方 <table> 的 <tr> 中补充头像与主页链接即可：
-    <td align="center" width="120">
+    <td align="center" valign="top" width="128">
       <a href="https://github.com/USERNAME">
-        <img src="https://github.com/USERNAME.png?size=120" width="60" height="60" alt="USERNAME" /><br />
+        <img src="https://github.com/USERNAME.png?size=128" width="64" height="64" alt="USERNAME" /><br />
         <sub><b>昵称 / 姓名</b></sub>
       </a>
     </td>
@@ -101,7 +99,7 @@
 
 ## 课程一览
 
-点击任意课程名即可直接进入目录（每门课程内部均统一按 `01-课件讲义` / `02-历年真题` / `03-笔记与习题` / `04-实验与代码` 分类归档，历年真题按年份从新到旧排列）：
+点击任意课程名即可直接进入目录（课程内部统一按 `01-课件讲义` / `02-历年真题` / `03-笔记与习题` / `04-实验与代码` 归档，真题按年份从新到旧排列）：
 
 <table width="100%">
   <thead>
@@ -133,7 +131,8 @@
       <td align="center" valign="middle"><b><a href="./02-%E5%A4%A7%E4%B8%80%E4%B8%8B/">大一下</a></b><br /><sub>含暑 1</sub></td>
       <td valign="top">
         <a href="./02-%E5%A4%A7%E4%B8%80%E4%B8%8B/%E6%95%B0%E5%AD%97%E7%B3%BB%E7%BB%9F%E5%9F%BA%E7%A1%80-%E6%95%B0%E7%94%B5/">数字系统基础-数电</a> ·
-        <a href="./02-%E5%A4%A7%E4%B8%80%E4%B8%8B/%E6%9A%911-%E7%A8%8B%E5%BA%8F%E8%AE%BE%E8%AE%A1%E5%AE%9E%E8%B7%B5/">暑1-程序设计实践</a> · <a href="./02-%E5%A4%A7%E4%B8%80%E4%B8%8B/%E6%9A%911-%E5%B7%A5%E7%A8%8B%E8%AE%AD%E7%BB%83-SmartCar/">暑1-工程训练-SmartCar</a>
+        <a href="./02-%E5%A4%A7%E4%B8%80%E4%B8%8B/%E6%9A%911-%E7%A8%8B%E5%BA%8F%E8%AE%BE%E8%AE%A1%E5%AE%9E%E8%B7%B5/">暑1-程序设计实践</a> ·
+        <a href="./02-%E5%A4%A7%E4%B8%80%E4%B8%8B/%E6%9A%911-%E5%B7%A5%E7%A8%8B%E8%AE%AD%E7%BB%83-SmartCar/">暑1-工程训练-SmartCar</a>
       </td>
       <td valign="top">
         <a href="./02-%E5%A4%A7%E4%B8%80%E4%B8%8B/%E7%AE%97%E6%B3%95%E4%B8%8E%E6%95%B0%E6%8D%AE/">算法与数据</a> ·
@@ -264,18 +263,25 @@
   </tbody>
 </table>
 
-> **快捷入口**：[📘 培养方案要点与推免加分细则](./00-%E5%9F%B9%E5%85%BB%E6%96%B9%E6%A1%88%E4%B8%8E%E6%8C%87%E5%8D%97/) · [🏆 推免学科竞赛目录](./09-%E5%AD%A6%E7%A7%91%E7%AB%9E%E8%B5%9B/) · [📦 超过 45 MB 的扫描教材与大合集直链下载](./LARGE_FILES.md)
+<p align="center">
+  <a href="./00-%E5%9F%B9%E5%85%BB%E6%96%B9%E6%A1%88%E4%B8%8E%E6%8C%87%E5%8D%97/"><b>📘 培养方案与推免细则</b></a> ·
+  <a href="./09-%E5%AD%A6%E7%A7%91%E7%AB%9E%E8%B5%9B/"><b>🏆 推免学科竞赛目录</b></a> ·
+  <a href="./LARGE_FILES.md"><b>📦 超大教材包直链（>45 MB）</b></a> ·
+  <a href="https://189324.xyz/#/friends"><b>🔗 友情链接</b></a>
+</p>
 
 ---
 
-## 下载方式
+## 使用与下载
 
-- **在线资料站（推荐）**：打开 [189324.xyz](https://189324.xyz/)（备用：[whu-eis-courseware.pages.dev](https://whu-eis-courseware.pages.dev/)）直接搜索课程、在线阅览 PDF 或点击高速下载。
-- **GitHub 单文件下载**：点击上方表格中的课程名进入对应子目录，选择文件点击右上角 **Download**。
-- **超大教材包（> 45 MB）**：进入 [LARGE_FILES.md](./LARGE_FILES.md) 获取全部 Releases 直链。
+| 方式 | 适用场景 | 访问入口 |
+| :--- | :--- | :--- |
+| **在线资料站（推荐）** | 手机/电脑直接搜索课程、在线阅览 PDF/Word/互动笔记、查看课程评价 | [189324.xyz](https://189324.xyz/) · [备用站 1](https://whu-eis-courseware.pages.dev/) · [备用站 2](https://wensikai439.github.io/whu-eis-open-source/) |
+| **GitHub 仓库浏览** | 按学期和课程目录查找、下载单个文件 | 点击上方「课程一览」中任意课程进入 |
+| **超大教材包下载** | 获取超过 45 MB 的扫描教材、题库合集与视频资料 | [LARGE_FILES.md](./LARGE_FILES.md)（Releases 直链） |
 
 <details>
-<summary><b>按学期拉取到本地（Git 稀疏克隆命令）</b></summary>
+<summary><b>命令行按学期拉取到本地（Git 稀疏克隆）</b></summary>
 
 ```bash
 git clone --filter=blob:none --sparse https://github.com/wensikai439/whu-eis-open-source.git
@@ -283,7 +289,7 @@ cd whu-eis-open-source
 git sparse-checkout set "04-大二下"
 ```
 
-如需批量拉取大文件教材包，可执行：
+批量下载 Releases 教材大包：
 
 ```bash
 gh release download v1.0-large-files -R wensikai439/whu-eis-open-source
@@ -295,5 +301,6 @@ gh release download v1.0-large-files -R wensikai439/whu-eis-open-source
 
 ## 共建与署名声明
 
-- 欢迎学院同学阅读 [CONTRIBUTING.md](./CONTRIBUTING.md) 提交 PR，或在在线资料站的 **「成为贡献者」** 页面一键复制指令发给你的 AI 自动整理并提 PR，也可加入 **QQ 群 `1075072637`** 交流共建。
-- 本仓库仅限学习交流使用，禁止商业用途。**如有部分资料的作者可以联系到，我们将及时补充署名**；如涉及版权或隐私问题，请随时联系维护者移除。
+- **一键 AI 贡献**：打开在线资料站 [**成为贡献者**](https://189324.xyz/#/contribute) 页面，点击「发给你的 AI」复制规范指令，即可让你的 AI 自动按目录和真题年份整理并提交 PR；也可阅读 [CONTRIBUTING.md](./CONTRIBUTING.md) 手动提交。
+- **交流与资料群**：开源共创 QQ 群 `1075072637` · 往年资料 QQ 群 `730283593`。
+- **使用说明**：本仓库仅限学习交流，禁止商业用途。**如有部分资料的作者可以联系到，我们将及时补充署名**；如涉及版权或隐私问题，请随时联系维护者移除。
