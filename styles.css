@@ -678,7 +678,6 @@ td.num {
   justify-content: space-between;
   gap: 16px;
   padding: 5px 0;
-  border-bottom: 1px solid #f5f5f5;
   background: transparent;
 }
 .ftree .file-row { padding: 5px 0; }
@@ -910,7 +909,6 @@ td.num {
   align-items: center;
   gap: 10px;
   padding: 6px 0;
-  border-bottom: 1px solid #f5f5f5;
 }
 .person-avatar {
   width: 26px;
@@ -1036,7 +1034,6 @@ td.num {
 }
 .flist li {
   padding: 9px 0;
-  border-bottom: 1px solid #f3f3f3;
 }
 .flist li a { font-size: 16px; }
 .furl {
@@ -1078,7 +1075,6 @@ td.num {
   padding: 8px 2px;
   background: none;
   border: 0;
-  border-bottom: 1px solid #eee;
   border-radius: 0;
   text-align: left;
 }
@@ -1476,7 +1472,6 @@ td.num {
 .md-viewer h1 { font-size: 28px; }
 .md-viewer h2 {
   padding-bottom: 6px;
-  border-bottom: 1px solid var(--line);
   font-size: 22px;
 }
 .md-viewer h3 { font-size: 18px; }
@@ -1579,7 +1574,6 @@ td.num {
     width: auto;
     height: auto;
     border-right: 0;
-    border-bottom: 1px solid var(--line);
   }
   .side-search input {
     padding: 9px 16px;
