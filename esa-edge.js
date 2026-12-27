@@ -184,6 +184,12 @@ async function handlePathProxy(request, url, ctx) {
     `https://raw.githubusercontent.com/${OWNER}/${REPO}/${ref}/${cleanEncodedPath}`,
     `https://cdn.jsdelivr.net/gh/${OWNER}/${REPO}@${ref}/${cleanEncodedPath}`,
     `https://fastly.jsdelivr.net/gh/${OWNER}/${REPO}@${ref}/${cleanEncodedPath}`,
+    ...(isPinnedSha
+      ? [
+          `https://raw.githubusercontent.com/${OWNER}/${REPO}/${BRANCH}/${cleanEncodedPath}`,
+          `https://cdn.jsdelivr.net/gh/${OWNER}/${REPO}@${BRANCH}/${cleanEncodedPath}`,
+        ]
+      : []),
   ];
   const upstreamRes = await fetchWithFallbacks(upstreams, request.method, upstreamHeaders);
   if (!upstreamRes) {
@@ -209,7 +215,7 @@ async function handlePathProxy(request, url, ctx) {
   if (renderHtml) {
     outHeaders.set(
       "Content-Security-Policy",
-      "sandbox allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox"
+      "sandbox allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-downloads"
     );
   }
 
@@ -289,6 +295,12 @@ async function handleApiFile(request, url) {
       `https://raw.githubusercontent.com/${OWNER}/${REPO}/${ref}/${ep}`,
       `https://cdn.jsdelivr.net/gh/${OWNER}/${REPO}@${ref}/${ep}`,
       `https://fastly.jsdelivr.net/gh/${OWNER}/${REPO}@${ref}/${ep}`,
+      ...(isPinnedSha
+        ? [
+            `https://raw.githubusercontent.com/${OWNER}/${REPO}/${BRANCH}/${ep}`,
+            `https://cdn.jsdelivr.net/gh/${OWNER}/${REPO}@${BRANCH}/${ep}`,
+          ]
+        : []),
     ];
     fileName = customName || relPath.split("/").pop() || "file";
   } else if (releaseAsset) {

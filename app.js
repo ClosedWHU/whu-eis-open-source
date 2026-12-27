@@ -532,13 +532,19 @@ function extractReleaseAssetName(releaseUrl) {
   }
 }
 
+function getItemRef(item) {
+  if (item && item._fromLive) return (CATALOG && CATALOG.branch) || "main";
+  return (CATALOG && CATALOG.rev) || (CATALOG && CATALOG.branch) || "main";
+}
+
 function getEdgeUrl(item, forceDownload = false) {
   const params = new URLSearchParams();
   if (item.r) {
     params.set("release", extractReleaseAssetName(item.r));
   } else {
     params.set("path", item.p);
-    if (CATALOG && CATALOG.rev) params.set("ref", CATALOG.rev);
+    const ref = getItemRef(item);
+    if (ref && ref !== "main") params.set("ref", ref);
   }
   const baseName = (item.n || "file").split("/").pop();
   params.set("name", baseName);
@@ -548,7 +554,7 @@ function getEdgeUrl(item, forceDownload = false) {
 
 function getEdgeFileUrl(item) {
   if (item.r) return getEdgeUrl(item, false);
-  const ref = (CATALOG && CATALOG.rev) || (CATALOG && CATALOG.branch) || "main";
+  const ref = getItemRef(item);
   const baseOrigin = EDGE_PROXY_ORIGIN || location.origin;
   return `${baseOrigin}/f/${encodeURIComponent(ref)}/${encodePath(item.p)}`;
 }
@@ -571,7 +577,7 @@ let CDN_ORDER = (() => {
 
 function buildCdnUrl(node, item) {
   if (item.r) return getEdgeUrl(item, false);
-  const ref = (CATALOG && CATALOG.rev) || (CATALOG && CATALOG.branch) || "main";
+  const ref = getItemRef(item);
   const ep = encodePath(item.p);
   if (node === "edge") return getEdgeFileUrl(item);
   if (node === "cfpages") {
@@ -598,7 +604,7 @@ function getFastEdgeUrl(item) {
 
 function getRawDirectUrl(item) {
   if (item.r) return item.r;
-  const ref = (CATALOG && CATALOG.rev) || CATALOG.branch;
+  const ref = getItemRef(item);
   return `https://raw.githubusercontent.com/${CATALOG.repo}/${ref}/${encodePath(item.p)}`;
 }
 
@@ -1086,7 +1092,7 @@ let galleryState = {
 // ================= Initialization =================
 async function loadLocalContributors() {
   try {
-    const r = await fetch("./data/contributors.json?v=55");
+    const r = await fetch("./data/contributors.json?v=56");
     if (r.ok) {
       const data = await r.json();
       if (Array.isArray(data.contributors)) {
@@ -1126,6 +1132,13 @@ function refreshLiveContributorsInBackground() {
       const oldSig = JSON.stringify(CONTRIBUTORS);
       const newSig = JSON.stringify(data.contributors);
       if (oldSig !== newSig) {
+        data.contributors.forEach((a) => {
+          (a.notes || []).forEach((nb) => {
+            (nb.files || []).forEach((f) => {
+              f._fromLive = true;
+            });
+          });
+        });
         CONTRIBUTORS = data.contributors;
         indexContributorFiles();
         if (state.mode === "contribute" || (state.mode === "course" && state.activeFolder === "笔记")) {
@@ -1332,7 +1345,7 @@ function mergeSemesterCourses(courses) {
 function ensureSemesterShard(semCode) {
   if (!semCode || FULL_CATALOG_READY || LOADED_SEMS.has(semCode)) return Promise.resolve(true);
   if (SEM_PROMISES.has(semCode)) return SEM_PROMISES.get(semCode);
-  const prom = fetchJsonRetry(`./data/sem/${encodeURIComponent(semCode)}.json?v=55`, 3).then((shard) => {
+  const prom = fetchJsonRetry(`./data/sem/${encodeURIComponent(semCode)}.json?v=56`, 3).then((shard) => {
     if (shard && Array.isArray(shard.courses)) {
       if (shard.rev) CATALOG.rev = shard.rev;
       mergeSemesterCourses(shard.courses);
@@ -1353,7 +1366,7 @@ let _fullCatalogPromise = null;
 function ensureFullCatalogLoaded() {
   if (FULL_CATALOG_READY) return Promise.resolve(true);
   if (_fullCatalogPromise) return _fullCatalogPromise;
-  _fullCatalogPromise = fetchJsonRetry("./data/catalog.json?v=55", 3).then((fullCat) => {
+  _fullCatalogPromise = fetchJsonRetry("./data/catalog.json?v=56", 3).then((fullCat) => {
     if (fullCat) {
       mergeFullCatalog(fullCat);
       CATALOG.semesters.forEach((s) => LOADED_SEMS.add(s.id.split("-")[0]));

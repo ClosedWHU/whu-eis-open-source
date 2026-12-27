@@ -125,6 +125,7 @@ export async function onRequest(context) {
   };
 
   let upstreamRes = null;
+  let fellBackToMain = false;
   try {
     upstreamRes = await fetch(upstreamUrl, fetchOpts);
   } catch {
@@ -138,6 +139,35 @@ export async function onRequest(context) {
       const alt = await fetch(jsdUrl, fetchOpts);
       if (alt.ok || alt.status === 206) upstreamRes = alt;
     } catch {}
+  }
+
+  // If a stale client requested a newly added file using an older commit SHA, auto-fallback to `main`!
+  if ((!upstreamRes || (!upstreamRes.ok && upstreamRes.status !== 206)) && relPath && isPinnedSha) {
+    const mainFetchOpts = {
+      ...fetchOpts,
+      cf: {
+        cacheEverything: true,
+        cacheTtlByStatus: { "200-299": 300, "400-499": 0, "500-599": 0 },
+      },
+    };
+    const mainRawUrl = `https://raw.githubusercontent.com/${OWNER}/${REPO}/${BRANCH}/${encodePathSegments(relPath)}`;
+    try {
+      const altMain = await fetch(mainRawUrl, mainFetchOpts);
+      if (altMain.ok || altMain.status === 206) {
+        upstreamRes = altMain;
+        fellBackToMain = true;
+      }
+    } catch {}
+    if (!fellBackToMain) {
+      const mainJsdUrl = `https://cdn.jsdelivr.net/gh/${OWNER}/${REPO}@${BRANCH}/${encodePathSegments(relPath)}`;
+      try {
+        const altMainJsd = await fetch(mainJsdUrl, mainFetchOpts);
+        if (altMainJsd.ok || altMainJsd.status === 206) {
+          upstreamRes = altMainJsd;
+          fellBackToMain = true;
+        }
+      } catch {}
+    }
   }
 
   if (!upstreamRes) {
@@ -160,11 +190,12 @@ export async function onRequest(context) {
 
   outHeaders.set("Content-Type", isDownload ? "application/octet-stream" : detectedMime);
   outHeaders.set("Accept-Ranges", upstreamRes.headers.get("Accept-Ranges") || "bytes");
+  const respTtl = fellBackToMain ? 300 : okTtl;
   outHeaders.set(
     "Cache-Control",
-    isPinnedSha && !isLiveMeta
-      ? `public, max-age=${okTtl}, s-maxage=${okTtl}, immutable`
-      : `public, max-age=${okTtl}, s-maxage=${okTtl}`
+    isPinnedSha && !isLiveMeta && !fellBackToMain
+      ? `public, max-age=${respTtl}, s-maxage=${respTtl}, immutable`
+      : `public, max-age=${respTtl}, s-maxage=${respTtl}`
   );
 
   for (const h of ["Content-Length", "Content-Range", "ETag", "Last-Modified"]) {

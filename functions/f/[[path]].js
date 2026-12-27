@@ -151,6 +151,7 @@ export async function onRequest(context) {
   };
 
   let upstreamRes = null;
+  let fellBackToMain = false;
   try {
     upstreamRes = await fetch(upstreamUrl, fetchOpts);
   } catch {
@@ -163,6 +164,35 @@ export async function onRequest(context) {
       const alt = await fetch(jsdUrl, fetchOpts);
       if (alt.ok || alt.status === 206) upstreamRes = alt;
     } catch {}
+  }
+
+  // Auto-fallback to `main` if a stale client asks for a newer file under an older commit SHA!
+  if ((!upstreamRes || (!upstreamRes.ok && upstreamRes.status !== 206)) && isPinnedSha) {
+    const mainFetchOpts = {
+      ...fetchOpts,
+      cf: {
+        cacheEverything: true,
+        cacheTtlByStatus: { "200-299": 300, "400-499": 0, "500-599": 0 },
+      },
+    };
+    const mainRawUrl = `https://raw.githubusercontent.com/${OWNER}/${REPO}/main/${cleanEncodedPath}`;
+    try {
+      const altMain = await fetch(mainRawUrl, mainFetchOpts);
+      if (altMain.ok || altMain.status === 206) {
+        upstreamRes = altMain;
+        fellBackToMain = true;
+      }
+    } catch {}
+    if (!fellBackToMain) {
+      const mainJsdUrl = `https://cdn.jsdelivr.net/gh/${OWNER}/${REPO}@main/${cleanEncodedPath}`;
+      try {
+        const altMainJsd = await fetch(mainJsdUrl, mainFetchOpts);
+        if (altMainJsd.ok || altMainJsd.status === 206) {
+          upstreamRes = altMainJsd;
+          fellBackToMain = true;
+        }
+      } catch {}
+    }
   }
 
   if (!upstreamRes) {
@@ -187,14 +217,16 @@ export async function onRequest(context) {
   outHeaders.set("Accept-Ranges", upstreamRes.headers.get("Accept-Ranges") || "bytes");
   outHeaders.set(
     "Cache-Control",
-    isPinnedSha ? "public, max-age=31536000, s-maxage=31536000, immutable" : "public, max-age=3600, s-maxage=3600"
+    isPinnedSha && !fellBackToMain
+      ? "public, max-age=31536000, s-maxage=31536000, immutable"
+      : "public, max-age=300, s-maxage=300"
   );
 
   if (renderHtml) {
-    // Isolate standalone rendered HTML notes from parent origin cookies/storage while allowing interactive scripts & forms
+    // Isolate standalone rendered HTML notes from parent origin cookies/storage while allowing interactive scripts, forms & downloads
     outHeaders.set(
       "Content-Security-Policy",
-      "sandbox allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox"
+      "sandbox allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-downloads"
     );
   }
 
@@ -222,7 +254,7 @@ export async function onRequest(context) {
     headers: outHeaders,
   });
 
-  if (canUseEdgeCache && edgeCache && response.status === 200) {
+  if (canUseEdgeCache && !fellBackToMain && edgeCache && response.status === 200) {
     try {
       context.waitUntil(edgeCache.put(cacheKey, response.clone()));
     } catch {}
