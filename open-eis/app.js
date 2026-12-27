@@ -242,6 +242,34 @@ const FRIEND_LINKS = [
     btnLabel: "访问仓库",
     desc: "武汉大学计算机学院本科课程笔记与学习资料合集（WHU-CS-Courses-Notes），适合跨专业拓展参考。",
   },
+  {
+    name: "OpenWHU",
+    author: "OpenWHU",
+    handle: "openwhu",
+    url: "https://openwhu.github.io/download/",
+    tag: "武大校园",
+    btnLabel: "访问站点",
+    desc: "武大校园服务与资源下载站，汇集各类常用校园工具与资料下载。",
+  },
+  {
+    name: "WHU 课程评价收集与查询系统",
+    author: "whucourses",
+    handle: "whucourses",
+    url: "https://whucourses.cn/",
+    tag: "课程评价",
+    btnLabel: "访问站点",
+    desc: "武汉大学课程评价收集与查询平台，可查看课程评分、给分与作业情况。",
+  },
+  {
+    name: "WHU-HAM 武汉大学生活助手",
+    author: "whu-ham",
+    handle: "whu-ham",
+    url: "https://github.com/whu-ham/whu-ham.github.io",
+    github: "https://github.com/whu-ham",
+    tag: "生活助手",
+    btnLabel: "访问仓库",
+    desc: "武汉大学生活助手——课表查询、成绩查询、预约体育场馆、预约武汉大学图书馆。",
+  },
 ];
 
 const COMPETITION_POLICY_PDF = {
