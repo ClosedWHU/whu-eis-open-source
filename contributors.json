@@ -1339,7 +1339,20 @@
       "grade": "2025级",
       "avatar": "./assets/avatars/dandelion096.jpg",
       "github": "https://github.com/dandelion096",
-      "notes": []
+      "notes": [
+        {
+          "course": "01-大一上/思修",
+          "title": "2024级思想道德与法治复习题（含答案）",
+          "files": [
+            {
+              "n": "2024级思想道德与法治复习题（含答案）.pdf",
+              "p": "01-大一上/思修/03-笔记与习题/01_复习课与笔记/2024级思想道德与法治复习题（含答案）.pdf",
+              "k": "pdf",
+              "s": 1.32
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "gogelashvilishushanik-commits",
