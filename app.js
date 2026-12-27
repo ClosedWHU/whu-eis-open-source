@@ -43,7 +43,7 @@ const FOLDER_META = [
   { key: "真题", title: "02-历年真题", icon: "真", cls: "f-blue" },
   { key: "笔记", title: "03-笔记与习题", icon: "笔", cls: "f-butter" },
   { key: "实验", title: "04-实验与代码", icon: "实", cls: "f-mint" },
-  { key: "大包", title: "05-教材大包", icon: "包", cls: "f-purple" },
+  { key: "大包", title: "05-压缩包", icon: "包", cls: "f-purple" },
 ];
 
 const DEFAULT_GRADES = ["2026级", "2025级", "2024级", "2023级", "2022级"];
@@ -1514,7 +1514,9 @@ function ensureFullCatalogLoaded() {
     } else if (state.mode === "home") {
       renderHome();
     } else if (state.mode === "guide") {
-      renderGuide();
+      renderGuide("plan");
+    } else if (state.mode === "template") {
+      renderGuide("template");
     } else if (state.mode === "large") {
       renderLargeFiles();
     } else if (state.mode === "competition") {
@@ -1614,10 +1616,12 @@ function updateTopNavActive() {
   const homeBtn = document.getElementById("homeNavBtn");
   const contribBtn = document.getElementById("contributeNavBtn");
   const guideBtn = document.getElementById("openGuideBtn");
+  const templateBtn = document.getElementById("openTemplateBtn");
   const largeBtn = document.getElementById("openLargeBtn");
   if (homeBtn) homeBtn.classList.toggle("active", state.mode === "home");
   if (contribBtn) contribBtn.classList.toggle("active", state.mode === "contribute" || state.mode === "contributor");
   if (guideBtn) guideBtn.classList.toggle("active", state.mode === "guide");
+  if (templateBtn) templateBtn.classList.toggle("active", state.mode === "template");
   if (largeBtn) largeBtn.classList.toggle("active", state.mode === "large");
 }
 
@@ -1863,12 +1867,12 @@ function handleHashRoute() {
       return;
     }
   }
-  if (raw === "#/guide") {
-    state.mode = "guide";
+  if (raw === "#/guide" || raw === "#/template") {
+    state.mode = raw === "#/template" ? "template" : "guide";
     state.activeCourseId = null;
     updateTopNavActive();
     renderSidebar();
-    renderGuide();
+    renderGuide(state.mode === "template" ? "template" : "plan");
     window.scrollTo({ top: 0, behavior: "instant" });
     return;
   }
@@ -2739,35 +2743,26 @@ function renderFriends() {
   });
 }
 
-function renderGuide() {
+// tab = "plan"（培养方案与指南）| "template"（实验报告模板），对应侧栏两个独立入口
+function renderGuide(tab = "plan") {
   const stage = document.getElementById("mainStage");
   if (!stage) return;
-  const items = CATALOG.guide || [];
-  const groups = new Map();
-  items.forEach((it, idx) => {
-    const g = it.b || "其他";
-    if (!groups.has(g)) groups.set(g, []);
-    groups.get(g).push({ it, idx });
-  });
-  const titleOf = { "指南": "指南与方案", "模板": "实验报告模板" };
-  const inner = [...groups.entries()]
-    .map(([g, list], gi) => {
-      const rows = list
-        .map(({ it, idx }) => `<li class="fitem">${buildFileRowHtml(it, idx)}</li>`)
-        .join("");
-      return `
-        <li class="dir">
-          <details data-guide="${gi}" ${gi === 0 ? "open" : ""}>
-            <summary><span class="fn">${escapeHtml(titleOf[g] || g)}</span><span class="cnt">${list.length}</span></summary>
-            <ul>${rows}</ul>
-          </details>
-        </li>`;
-    })
+  const raw = CATALOG.guide || [];
+  let items = [];
+  if (tab === "template") {
+    items = raw.filter((it) => it.b === "模板");
+    items.forEach((it) => { it.b = "实验报告模板"; });
+  } else {
+    items = raw.filter((it) => it.b !== "模板");
+  }
+
+  const rows = items
+    .map((it, idx) => `<li class="fitem">${buildFileRowHtml(it, idx)}</li>`)
     .join("");
 
   stage.innerHTML = `
-    <h1>培养方案与通用模板</h1>
-    <div id="guideList" class="ftree"><ul class="ftree">${inner}</ul></div>
+    <h1>${tab === "template" ? "实验报告模板" : "培养方案"}</h1>
+    <div id="guideList" class="ftree"><ul class="ftree"><li class="dir"><ul>${rows}</ul></li></ul></div>
   `;
   bindFileRowEvents(document.getElementById("guideList"), items);
 }
@@ -2783,7 +2778,7 @@ function renderLargeFiles() {
   });
 
   stage.innerHTML = `
-    <h1>教材包</h1>
+    <h1>压缩包</h1>
     <input id="largeFilter" class="search-inline" type="search" placeholder="筛选课程或教材…" />
     <div id="largeList" class="file-list"></div>
   `;
@@ -2980,10 +2975,11 @@ function handleGlobalSearch(q) {
       } else {
         const fileItem = matchedFiles[Number(btn.dataset.fidx)];
         const isGuide = fileItem.courseId === "00-培养方案与指南";
+        const guideHash = isGuide && fileItem.b === "模板" ? "#/template" : "#/guide";
         const lastSlash = (fileItem.n || "").lastIndexOf("/");
         const subParam = lastSlash > 0 ? `&sub=${encodeURIComponent(fileItem.n.slice(0, lastSlash))}` : "";
         const targetHash = isGuide
-          ? "#/guide"
+          ? guideHash
           : `#/course/${encodeURIComponent(fileItem.courseId)}?folder=${encodeURIComponent(fileItem.b || "课件")}${subParam}`;
         if (canPreview(fileItem)) {
           window._keepViewerOnce = true;
@@ -4026,6 +4022,10 @@ function bindGlobalEvents() {
   document.getElementById("openGuideBtn").addEventListener("click", () => {
     closeMobileSidebar();
     navigateHash("#/guide");
+  });
+  document.getElementById("openTemplateBtn").addEventListener("click", () => {
+    closeMobileSidebar();
+    navigateHash("#/template");
   });
   document.getElementById("openLargeBtn").addEventListener("click", () => {
     closeMobileSidebar();
