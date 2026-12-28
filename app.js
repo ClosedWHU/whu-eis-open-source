@@ -204,7 +204,10 @@ const FRIEND_LINKS = [
     tag: "电信资料站",
     tagCls: "cat-专必",
     btnLabel: "🚀 访问站点",
-    desc: "武汉大学电子信息学院本科课程资料站，涵盖多门专业核心课课件、历年真题与高质量 LaTeX 个人复习笔记。",
+    extraLinks: [
+      { label: "🎨 OpenE.i.S 界面", url: "./open-eis/" },
+    ],
+    desc: "武汉大学电子信息学院本科课程资料站，涵盖多门专业核心课课件、历年真题与高质量 LaTeX 个人复习笔记；同时维护 OpenE.i.S 风格界面。",
   },
   {
     name: "WHU-EIS AI 试点班资料库",
@@ -1177,7 +1180,7 @@ let galleryState = {
 // ================= Initialization =================
 async function loadLocalContributors() {
   try {
-    const r = await fetch("./data/contributors.json?v=64");
+    const r = await fetch("./data/contributors.json?v=66");
     if (r.ok) {
       const data = await r.json();
       if (Array.isArray(data.contributors)) {
@@ -1430,7 +1433,7 @@ function mergeSemesterCourses(courses) {
 function ensureSemesterShard(semCode) {
   if (!semCode || FULL_CATALOG_READY || LOADED_SEMS.has(semCode)) return Promise.resolve(true);
   if (SEM_PROMISES.has(semCode)) return SEM_PROMISES.get(semCode);
-  const prom = fetchJsonRetry(`./data/sem/${encodeURIComponent(semCode)}.json?v=64`, 3).then((shard) => {
+  const prom = fetchJsonRetry(`./data/sem/${encodeURIComponent(semCode)}.json?v=66`, 3).then((shard) => {
     if (shard && Array.isArray(shard.courses)) {
       if (shard.rev) CATALOG.rev = shard.rev;
       mergeSemesterCourses(shard.courses);
@@ -1451,7 +1454,7 @@ let _fullCatalogPromise = null;
 function ensureFullCatalogLoaded() {
   if (FULL_CATALOG_READY) return Promise.resolve(true);
   if (_fullCatalogPromise) return _fullCatalogPromise;
-  _fullCatalogPromise = fetchJsonRetry("./data/catalog.json?v=64", 3).then((fullCat) => {
+  _fullCatalogPromise = fetchJsonRetry("./data/catalog.json?v=66", 3).then((fullCat) => {
     if (fullCat) {
       mergeFullCatalog(fullCat);
       CATALOG.semesters.forEach((s) => LOADED_SEMS.add(s.id.split("-")[0]));
@@ -2918,6 +2921,7 @@ function renderFriends() {
       <p class="friend-desc">${escapeHtml(item.desc)}</p>
       <div class="friend-actions">
         <a class="primary-btn small-btn" href="${escapeHtml(item.url)}" target="_blank" rel="noopener">${escapeHtml(item.btnLabel)}</a>
+        ${(item.extraLinks || []).map((ex) => `<a class="secondary-btn small-btn" href="${escapeHtml(ex.url)}" target="_blank" rel="noopener">${escapeHtml(ex.label)}</a>`).join("")}
         <a class="secondary-btn small-btn" href="${escapeHtml(item.github)}" target="_blank" rel="noopener">GitHub 主页</a>
       </div>
     </article>`
