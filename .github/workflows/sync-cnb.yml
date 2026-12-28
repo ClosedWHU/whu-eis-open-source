@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       sync_releases:
-        description: "Sync v1.0-large-files release assets to CNB"
+        description: "Sync v1.0-large-files release assets to CNB (parallel & resumable)"
         type: boolean
         default: true
 
@@ -85,20 +85,25 @@ jobs:
           echo "CNB Git sync completed successfully!"
 
   sync-releases:
-    name: Sync v1.0-large-files Release assets to CNB
+    name: Sync v1.0-large-files Release assets to CNB (Parallel)
     needs: sync-git
     if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.sync_releases)
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 300
     steps:
-      - name: Mirror GitHub Release v1.0-large-files assets to CNB
+      - name: Free extra runner disk space for parallel uploads
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL || true
+          df -h
+
+      - name: Mirror GitHub Release v1.0-large-files assets to CNB (6-way parallel)
         env:
           CNB_TOKEN: ${{ secrets.CNB_TOKEN }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
         run: |
           python3 - <<'PY'
-          import json, os, subprocess, sys, urllib.error, urllib.parse, urllib.request
+          import concurrent.futures, json, os, subprocess, sys, time, urllib.error, urllib.request
 
           CNB_API = "https://api.cnb.cool/whu-eis/whu-eis-open-source"
           CNB_TOKEN = os.environ["CNB_TOKEN"]
@@ -124,7 +129,6 @@ jobs:
           gh_hdrs = {"Authorization": f"Bearer {GH_TOKEN}", "Accept": "application/vnd.github+json", "User-Agent": "whu-eis-sync"}
           cnb_hdrs = {"Authorization": f"Bearer {CNB_TOKEN}", "Accept": "application/vnd.cnb.api+json", "User-Agent": "whu-eis-sync"}
 
-          # 1. Fetch GitHub release and all assets (paginated)
           st, gh_rel = http_json(f"https://api.github.com/repos/{GH_REPO}/releases/tags/{TAG}", headers=gh_hdrs)
           if st != 200:
               print(f"Failed to fetch GitHub release {TAG}: HTTP {st} {gh_rel}", file=sys.stderr)
@@ -143,12 +147,10 @@ jobs:
               if len(batch) < 100:
                   break
               page += 1
-          print(f"GitHub release {TAG}: {len(gh_assets)} assets")
+          print(f"GitHub release {TAG}: {len(gh_assets)} assets", flush=True)
 
-          # 2. Get or create CNB release
           st, cnb_rel = http_json(f"{CNB_API}/-/releases/tags/{TAG}", headers=cnb_hdrs)
           if st == 404:
-              print(f"Creating CNB release {TAG}...")
               st, cnb_rel = http_json(
                   f"{CNB_API}/-/releases",
                   method="POST",
@@ -172,40 +174,66 @@ jobs:
 
           rel_id = cnb_rel["id"]
           existing = {a["name"]: int(a.get("size") or 0) for a in (cnb_rel.get("assets") or [])}
-          print(f"CNB release id={rel_id}, already uploaded={len(existing)} assets")
+          todo = [(i, a) for i, a in enumerate(gh_assets, 1) if existing.get(a["name"]) != int(a["size"])]
+          # Upload smaller files first so maximum count finishes rapidly, while large packs run concurrently!
+          todo.sort(key=lambda pair: int(pair[1]["size"]))
+          print(f"CNB release id={rel_id}: already={len(existing)}, remaining={len(todo)}", flush=True)
 
-          uploaded = 0
-          skipped = 0
-          tmp_path = "/tmp/cnb_release_asset.bin"
-          for idx, asset in enumerate(gh_assets, 1):
+          def sync_one(pair):
+              idx, asset = pair
               name = asset["name"]
               size = int(asset["size"])
-              if existing.get(name) == size:
-                  skipped += 1
-                  continue
               dl_url = asset["browser_download_url"]
-              print(f"[{idx}/{len(gh_assets)}] Syncing {name} ({size/1024/1024:.2f} MB)...", flush=True)
-              if os.path.exists(tmp_path):
-                  os.remove(tmp_path)
-              subprocess.run(["curl", "-fSL", "--retry", "3", "-o", tmp_path, dl_url], check=True)
-              actual_size = os.path.getsize(tmp_path)
-              st, up = http_json(
-                  f"{CNB_API}/-/releases/{rel_id}/asset-upload-url",
-                  method="POST",
-                  headers=cnb_hdrs,
-                  data={"asset_name": name, "size": actual_size, "overwrite": True},
-              )
-              if st not in (200, 201):
-                  print(f"Failed to get upload URL for {name}: HTTP {st} {up}", file=sys.stderr)
-                  sys.exit(1)
-              upload_url = up["upload_url"]
-              verify_url = up["verify_url"]
-              subprocess.run(["curl", "-fS", "--retry", "3", "-X", "PUT", "-T", tmp_path, "-H", "Content-Type: application/octet-stream", upload_url], check=True)
-              st, vresp = http_json(verify_url, method="POST", headers=cnb_hdrs)
-              if st not in (200, 201, 204):
-                  print(f"Verify failed for {name}: HTTP {st} {vresp}", file=sys.stderr)
-                  sys.exit(1)
-              os.remove(tmp_path)
-              uploaded += 1
-          print(f"Release sync done! uploaded={uploaded}, skipped={skipped}, total={len(gh_assets)}")
+              tmp_path = f"/tmp/cnb_rel_{idx}.bin"
+              for attempt in range(1, 4):
+                  try:
+                      if os.path.exists(tmp_path):
+                          os.remove(tmp_path)
+                      print(f"[{idx}/{len(gh_assets)}] Downloading {name} ({size/1024/1024:.1f} MB)...", flush=True)
+                      subprocess.run(["curl", "-fsSL", "--retry", "3", "-o", tmp_path, dl_url], check=True)
+                      actual_size = os.path.getsize(tmp_path)
+                      st, up = http_json(
+                          f"{CNB_API}/-/releases/{rel_id}/asset-upload-url",
+                          method="POST",
+                          headers=cnb_hdrs,
+                          data={"asset_name": name, "size": actual_size, "overwrite": True},
+                      )
+                      if st not in (200, 201):
+                          raise RuntimeError(f"upload-url HTTP {st}: {up}")
+                      t0 = time.time()
+                      subprocess.run(
+                          ["curl", "-fsS", "--retry", "3", "--speed-limit", "10240", "--speed-time", "90", "-X", "PUT", "-T", tmp_path, "-H", "Content-Type: application/octet-stream", up["upload_url"]],
+                          check=True,
+                      )
+                      st, vresp = http_json(up["verify_url"], method="POST", headers=cnb_hdrs)
+                      if st not in (200, 201, 204):
+                          raise RuntimeError(f"verify HTTP {st}: {vresp}")
+                      dt = time.time() - t0
+                      print(f"[{idx}/{len(gh_assets)}] DONE {name} ({actual_size/1024/1024:.1f} MB in {dt:.0f}s)", flush=True)
+                      return name
+                  except Exception as exc:
+                      print(f"[{idx}/{len(gh_assets)}] Attempt {attempt} failed for {name}: {exc}", file=sys.stderr, flush=True)
+                      if attempt == 3:
+                          raise
+                      time.sleep(5 * attempt)
+                  finally:
+                      if os.path.exists(tmp_path):
+                          try: os.remove(tmp_path)
+                          except OSError: pass
+
+          failed = []
+          with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
+              futs = {pool.submit(sync_one, pair): pair[1]["name"] for pair in todo}
+              for fut in concurrent.futures.as_completed(futs):
+                  nm = futs[fut]
+                  try:
+                      fut.result()
+                  except Exception as e:
+                      failed.append((nm, str(e)))
+
+          print(f"Parallel release sync finished: uploaded={len(todo)-len(failed)}, skipped={len(gh_assets)-len(todo)}, failed={len(failed)}", flush=True)
+          if failed:
+              for nm, err in failed:
+                  print(f"FAILED: {nm} -> {err}", file=sys.stderr)
+              sys.exit(1)
           PY
