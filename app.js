@@ -872,7 +872,9 @@ function ensurePdfWorkerUrl() {
 }
 
 function getPdfCmapOpts() {
-  if (IS_CN_EDGE_HOST || !_pdfUseNpmCmaps) {
+  // Always prefer full 169-file Aliyun Mainland China npmmirror CMap & standard_fonts set (20ms ping, SW-cached)
+  // so rare Chinese/CJK PDF encodings never miss glyphs; fall back to local 10-file subset only if offline/blocked.
+  if (!_pdfUseNpmCmaps && !IS_CN_EDGE_HOST) {
     return {
       cMapUrl: "./vendor/pdfjs/cmaps/",
       cMapPacked: true,
@@ -889,7 +891,7 @@ function getPdfCmapOpts() {
 function warmPdfWorkerOnce() {
   if (_pdfCmapsWarmed) return;
   _pdfCmapsWarmed = true;
-  const cmapBase = IS_CN_EDGE_HOST ? "./vendor/pdfjs/cmaps" : `${PDFJS_NPM_BASE}/cmaps`;
+  const cmapBase = `${PDFJS_NPM_BASE}/cmaps`;
   [
     `${cmapBase}/Adobe-GB1-UCS2.bcmap`,
     `${cmapBase}/UniGB-UTF16-H.bcmap`,
@@ -1243,7 +1245,7 @@ let CONTRIBUTORS_LOADED = false;
 // ================= Initialization =================
 async function loadLocalContributors() {
   try {
-    const r = await fetch("./data/contributors.json?v=70");
+    const r = await fetch("./data/contributors.json?v=71");
     if (r.ok) {
       const data = await r.json();
       if (Array.isArray(data.contributors)) {
@@ -1534,7 +1536,7 @@ function mergeSemesterCourses(courses) {
 function ensureSemesterShard(semCode) {
   if (!semCode || FULL_CATALOG_READY || LOADED_SEMS.has(semCode)) return Promise.resolve(true);
   if (SEM_PROMISES.has(semCode)) return SEM_PROMISES.get(semCode);
-  const prom = fetchJsonRetry(`./data/sem/${encodeURIComponent(semCode)}.json?v=70`, 3).then((shard) => {
+  const prom = fetchJsonRetry(`./data/sem/${encodeURIComponent(semCode)}.json?v=71`, 3).then((shard) => {
     if (shard && Array.isArray(shard.courses)) {
       if (shard.rev) CATALOG.rev = shard.rev;
       mergeSemesterCourses(shard.courses);
@@ -1555,7 +1557,7 @@ let _fullCatalogPromise = null;
 function ensureFullCatalogLoaded() {
   if (FULL_CATALOG_READY) return Promise.resolve(true);
   if (_fullCatalogPromise) return _fullCatalogPromise;
-  _fullCatalogPromise = fetchJsonRetry("./data/catalog.json?v=70", 3).then((fullCat) => {
+  _fullCatalogPromise = fetchJsonRetry("./data/catalog.json?v=71", 3).then((fullCat) => {
     if (fullCat) {
       mergeFullCatalog(fullCat);
       CATALOG.semesters.forEach((s) => LOADED_SEMS.add(s.id.split("-")[0]));
