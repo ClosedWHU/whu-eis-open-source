@@ -47,7 +47,7 @@ function corsHeaders() {
     "Access-Control-Allow-Methods": "GET, HEAD, OPTIONS",
     "Access-Control-Allow-Headers": "Range, Content-Type",
     "Access-Control-Expose-Headers":
-      "Content-Length, Content-Range, Accept-Ranges, Content-Disposition, Content-Type, X-EIS-Origin, X-EIS-Cache",
+      "Content-Length, Content-Range, Accept-Ranges, Content-Disposition, Content-Type, X-EIS-Origin, X-EIS-Cache, X-EIS-Runtime",
   };
 }
 
@@ -103,8 +103,16 @@ export async function onRequest(context) {
   const isPinnedSha = /^[0-9a-f]{7,40}$/i.test(rawRef);
   const ref = isPinnedSha ? rawRef : BRANCH;
 
-  const isCloudflare = Boolean(request && request.cf);
-  const isChinaEdge = !isCloudflare;
+  const reqHost = (request.headers.get("x-forwarded-host") || request.headers.get("host") || url.hostname || "")
+    .toLowerCase()
+    .split(":")[0];
+  const isCloudflareHost =
+    reqHost === "189324.xyz" ||
+    reqHost.endsWith(".189324.xyz") ||
+    reqHost === "whu-eis-courseware.pages.dev" ||
+    reqHost.endsWith(".pages.dev");
+  const isChinaEdge = !isCloudflareHost || Boolean((request && request.eo) || (context && context.eo));
+  const isCloudflare = !isChinaEdge;
   const edgeCache = typeof caches !== "undefined" && caches ? caches.default : null;
 
   let upstreamUrl = "";
@@ -228,6 +236,7 @@ export async function onRequest(context) {
       if (hit) {
         const hitHeaders = new Headers(hit.headers);
         hitHeaders.set("X-EIS-Cache", "HIT");
+        hitHeaders.set("X-EIS-Runtime", "eo-cn");
         return new Response(hit.body, { status: hit.status, headers: hitHeaders });
       }
     } catch {
@@ -386,6 +395,7 @@ export async function onRequest(context) {
   );
   outHeaders.set("X-EIS-Origin", originTag);
   outHeaders.set("X-EIS-Cache", "MISS");
+  outHeaders.set("X-EIS-Runtime", isChinaEdge ? "eo-cn" : "cf-global");
 
   for (const h of ["Content-Length", "Content-Range", "ETag", "Last-Modified"]) {
     const val = upstreamRes.headers.get(h);
