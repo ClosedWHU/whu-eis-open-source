@@ -1443,7 +1443,8 @@ button:active:not(:disabled),
   box-shadow: 0 3px 10px rgba(76, 29, 149, 0.26), inset 0 1px 0 rgba(254, 240, 138, 0.55);
 }
 
-.profile-badge--maintainer::after {
+.profile-badge--maintainer::after,
+.profile-badge--luojia::after {
   content: "";
   position: absolute;
   top: -20%;
@@ -1454,6 +1455,29 @@ button:active:not(:disabled),
   transform: skewX(-24deg);
   animation: maintainerSheen 4.2s ease-in-out infinite;
   pointer-events: none;
+}
+
+.profile-badge--luojia {
+  position: relative;
+  overflow: hidden;
+  gap: 6px;
+  padding: 4px 13px 4px 10px;
+  background: linear-gradient(135deg, #881337 0%, #BE123C 52%, #E11D48 100%);
+  color: #FFF7ED;
+  border: 2px solid #241E38;
+  letter-spacing: 0.02em;
+  text-decoration: none;
+  box-shadow: 0 3px 10px rgba(190, 18, 60, 0.25), inset 0 1px 0 rgba(255, 228, 230, 0.6);
+  transition: transform 0.16s var(--spring), box-shadow 0.16s;
+}
+
+a.profile-badge--luojia:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 5px 14px rgba(190, 18, 60, 0.34), inset 0 1px 0 rgba(255, 228, 230, 0.72);
+}
+
+.profile-badge--luojia::after {
+  animation-delay: 1.4s;
 }
 
 .badge-crest-icon {
@@ -1467,7 +1491,8 @@ button:active:not(:disabled),
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .profile-badge--maintainer::after {
+  .profile-badge--maintainer::after,
+  .profile-badge--luojia::after {
     animation: none;
     display: none;
   }

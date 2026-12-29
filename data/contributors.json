@@ -1780,6 +1780,31 @@
       "notes": [],
       "roleLabel": "网页站点维护者",
       "homepageLabel": "🌐 访问维护站点 ↗"
+    },
+    {
+      "id": "HsukqiLee",
+      "name": "Hsukqi Lee",
+      "grade": "2024级",
+      "avatar": "./assets/avatars/HsukqiLee.jpg",
+      "github": "https://github.com/HsukqiLee",
+      "homepage": "https://whu-eis-open-source.tsinbei.cn/",
+      "homepageLabel": "🌐 访问维护站点 ↗",
+      "roleLabel": "网页站点维护者",
+      "extraBadges": [
+        {
+          "label": "珞家创建人",
+          "style": "luojia",
+          "url": "https://www.whu.sb"
+        }
+      ],
+      "extraLinks": [
+        {
+          "label": "🌸 珞家 Luotopia ↗",
+          "url": "https://www.whu.sb"
+        }
+      ],
+      "summary": "2024级网页站点维护者、珞家（Luotopia）创建人；搭建并维护国内备案高速站点（whu-eis-open-source.tsinbei.cn），并为全站提供国内边缘预览加速支持。",
+      "notes": []
     }
   ]
 }

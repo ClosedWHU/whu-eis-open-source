@@ -34,6 +34,7 @@ const EDGE_PROXY_ORIGIN = IS_EDGE_HOST
   ? ""
   : "https://189324.xyz";
 
+const CN_EDGE_ORIGIN = "https://whu-eis-open-source.tsinbei.cn";
 const CNB_REPO = "whu-eis/whu-eis-open-source";
 
 const CURRICULUM_YEARS = {
@@ -214,6 +215,22 @@ const FRIEND_LINKS = [
     ],
     githubLabel: "GitHub",
     desc: "武汉大学电子信息学院本科课程资料站，涵盖多门专业核心课课件、历年真题与高质量 LaTeX 个人复习笔记；同时维护 OpenE.i.S 风格界面。",
+  },
+  {
+    name: "珞家 Luotopia",
+    author: "Hsukqi Lee",
+    handle: "HsukqiLee",
+    avatar: "./assets/avatars/HsukqiLee.jpg",
+    url: "https://www.whu.sb",
+    github: "https://github.com/HsukqiLee",
+    tag: "珞家 · 国内镜像",
+    tagCls: "cat-专必",
+    btnLabel: "🌸 访问珞家",
+    extraLinks: [
+      { label: "⚡ 国内高速站", url: "https://whu-eis-open-source.tsinbei.cn/" },
+    ],
+    githubLabel: "GitHub",
+    desc: "由 2024 级 Hsukqi Lee 创建的跨平台武汉大学校园助手「珞家（Luotopia）」，同时搭建并维护 WHU·EIS 开源资料站国内备案高速站点。",
   },
   {
     name: "WHU-EIS AI 试点班资料库",
@@ -653,20 +670,25 @@ function getEdgeFileUrl(item) {
   return `${baseOrigin}/f/${encodeURIComponent(ref)}/${encodePath(item.p)}`;
 }
 
-// Smart multi-CDN auto-racer for mainland China ISPs (CERNET / Telecom / Unicom / Mobile)
-// Only race our two dedicated high-throughput edge proxies ("edge" = 189324.xyz ESA, "cfpages" = CF Pages);
-// never let flaky jsDelivr overtake dedicated edges based on a 1KB probe!
+function getCnEdgeFileUrl(item) {
+  if (item.r) return getEdgeUrl(item, false);
+  const ref = getItemRef(item);
+  return `${CN_EDGE_ORIGIN}/f/${encodeURIComponent(ref)}/${encodePath(item.p)}`;
+}
+
 // Smart multi-CDN ordering for mainland China ISPs (CERNET / Telecom / Unicom / Mobile)
-// On dedicated edge hosts (189324.xyz / whueis.dotuli.com / pages.dev), always prioritize same-origin "edge"
-// without wasting a China-blocked *.pages.dev background race; keep jsDelivr & cfpages as seamless fallbacks.
-const DEFAULT_CDN_ORDER = IS_EDGE_HOST
+// Prioritize China Mainland ICP-filed Tencent EdgeOne -> Tencent CNB POP cache ("cnedge" on 189324.xyz/pages/gh-pages,
+// or same-origin "edge" on tsinbei.cn), with automatic hedged fallback to same-origin "edge" and jsDelivr!
+const DEFAULT_CDN_ORDER = IS_CN_EDGE_HOST
   ? ["edge", "fastly", "testingcf", "cfpages"]
-  : ["edge", "cfpages", "fastly", "testingcf"];
-const RACE_CANDIDATES = IS_EDGE_HOST ? ["edge"] : ["edge", "cfpages"];
+  : IS_EDGE_HOST
+    ? ["cnedge", "edge", "fastly", "testingcf"]
+    : ["cnedge", "edge", "cfpages", "fastly", "testingcf"];
+const RACE_CANDIDATES = IS_EDGE_HOST ? ["cnedge", "edge"] : ["cnedge", "edge", "cfpages"];
 let CDN_ORDER = (() => {
   if (IS_EDGE_HOST) return [...DEFAULT_CDN_ORDER];
   try {
-    const saved = JSON.parse(sessionStorage.getItem("whu_eis_cdn_order_v48") || "null");
+    const saved = JSON.parse(sessionStorage.getItem("whu_eis_cdn_order_v69") || "null");
     if (Array.isArray(saved) && saved.length) {
       const clean = saved.filter((n) => RACE_CANDIDATES.includes(n));
       if (clean.length) return [...new Set([...clean, ...DEFAULT_CDN_ORDER])];
@@ -675,10 +697,15 @@ let CDN_ORDER = (() => {
   return [...DEFAULT_CDN_ORDER];
 })();
 
+function usesCnEdgePrimary() {
+  return IS_CN_EDGE_HOST || CDN_ORDER[0] === "cnedge";
+}
+
 function buildCdnUrl(node, item) {
   if (item.r) return getEdgeUrl(item, false);
   const ref = getItemRef(item);
   const ep = encodePath(item.p);
+  if (node === "cnedge") return IS_CN_EDGE_HOST ? getEdgeFileUrl(item) : getCnEdgeFileUrl(item);
   if (node === "edge") return getEdgeFileUrl(item);
   if (node === "cfpages") {
     if (location.hostname === "whu-eis-courseware.pages.dev") return null;
@@ -724,7 +751,7 @@ function raceCdnNodes() {
   if (IS_EDGE_HOST || _cdnRaceStarted || !CATALOG || !CATALOG.rev) return;
   _cdnRaceStarted = true;
   try {
-    if (sessionStorage.getItem("whu_eis_cdn_order_v48")) return;
+    if (sessionStorage.getItem("whu_eis_cdn_order_v69")) return;
   } catch {}
   const probeItem = { p: "00-培养方案与指南/电子信息学院培养方案要点.md", s: 0.01 };
   const winners = [];
@@ -751,7 +778,7 @@ function raceCdnNodes() {
       winners.sort((a, b) => a.ms - b.ms);
       CDN_ORDER = [...new Set([...winners.map((w) => w.node), ...DEFAULT_CDN_ORDER])];
       try {
-        sessionStorage.setItem("whu_eis_cdn_order_v48", JSON.stringify(CDN_ORDER));
+        sessionStorage.setItem("whu_eis_cdn_order_v69", JSON.stringify(CDN_ORDER));
       } catch {}
     }
   });
@@ -1048,10 +1075,17 @@ function fetchBufferSmart(item, onProgress = null, preferEdgeFirst = false) {
   }
 
   const cands = preferEdgeFirst
-    ? [...new Set([getEdgeFileUrl(item), ...getPreviewCandidates(item)])]
+    ? [
+        ...new Set([
+          IS_CN_EDGE_HOST ? getEdgeFileUrl(item) : getCnEdgeFileUrl(item),
+          getEdgeFileUrl(item),
+          ...getPreviewCandidates(item),
+        ]),
+      ]
     : getPreviewCandidates(item);
   const expectedBytes = (item && item.len) || 0;
-  const hedgeMs = IS_CN_EDGE_HOST
+  const cnPrimary = usesCnEdgePrimary() || (cands[0] && cands[0].startsWith(CN_EDGE_ORIGIN + "/"));
+  const hedgeMs = cnPrimary
     ? (!item.s || item.s <= 2.0 ? 1500 : 2500)
     : (!item.s || item.s <= 2.0 ? 900 : 1400);
 
@@ -1100,10 +1134,11 @@ function prefetchPreview(item) {
   } else if (item.k === "pdf") {
     ensurePdfJs().catch(() => {});
     const isMob = window.innerWidth <= 960;
-    const singleLim = IS_CN_EDGE_HOST ? (isMob ? 4.0 : 8.0) : (isMob ? 1.5 : 3.0);
+    const cnFast = usesCnEdgePrimary();
+    const singleLim = cnFast ? (isMob ? 4.0 : 8.0) : (isMob ? 1.5 : 3.0);
     if (!item.s || item.s <= singleLim) {
       fetchBufferSmart(item, null, false).catch(() => {});
-    } else if (!IS_CN_EDGE_HOST) {
+    } else if (!cnFast) {
       fetch(getFastEdgeUrl(item), { headers: { Range: "bytes=0-524287" }, priority: "low" }).catch(() => {});
     }
   } else if (item.k === "doc" && lower.endsWith(".docx")) {
@@ -1206,7 +1241,7 @@ let galleryState = {
 // ================= Initialization =================
 async function loadLocalContributors() {
   try {
-    const r = await fetch("./data/contributors.json?v=68");
+    const r = await fetch("./data/contributors.json?v=69");
     if (r.ok) {
       const data = await r.json();
       if (Array.isArray(data.contributors)) {
@@ -1459,7 +1494,7 @@ function mergeSemesterCourses(courses) {
 function ensureSemesterShard(semCode) {
   if (!semCode || FULL_CATALOG_READY || LOADED_SEMS.has(semCode)) return Promise.resolve(true);
   if (SEM_PROMISES.has(semCode)) return SEM_PROMISES.get(semCode);
-  const prom = fetchJsonRetry(`./data/sem/${encodeURIComponent(semCode)}.json?v=68`, 3).then((shard) => {
+  const prom = fetchJsonRetry(`./data/sem/${encodeURIComponent(semCode)}.json?v=69`, 3).then((shard) => {
     if (shard && Array.isArray(shard.courses)) {
       if (shard.rev) CATALOG.rev = shard.rev;
       mergeSemesterCourses(shard.courses);
@@ -1480,7 +1515,7 @@ let _fullCatalogPromise = null;
 function ensureFullCatalogLoaded() {
   if (FULL_CATALOG_READY) return Promise.resolve(true);
   if (_fullCatalogPromise) return _fullCatalogPromise;
-  _fullCatalogPromise = fetchJsonRetry("./data/catalog.json?v=68", 3).then((fullCat) => {
+  _fullCatalogPromise = fetchJsonRetry("./data/catalog.json?v=69", 3).then((fullCat) => {
     if (fullCat) {
       mergeFullCatalog(fullCat);
       CATALOG.semesters.forEach((s) => LOADED_SEMS.add(s.id.split("-")[0]));
@@ -2383,8 +2418,9 @@ function bindFileRowEvents(container, items) {
 
   // Silently warm top visible previewable items while user reads the file list (instant click-to-open!)
   const isMobWarm = window.innerWidth <= 960;
-  const maxWarmSize = IS_CN_EDGE_HOST ? (isMobWarm ? 2.5 : 5.0) : (isMobWarm ? 1.5 : 3.0);
-  const warmCount = IS_CN_EDGE_HOST && !isMobWarm ? 3 : 2;
+  const cnFastWarm = usesCnEdgePrimary();
+  const maxWarmSize = cnFastWarm ? (isMobWarm ? 2.5 : 5.0) : (isMobWarm ? 1.5 : 3.0);
+  const warmCount = cnFastWarm && !isMobWarm ? 3 : 2;
   const topWarmCandidates = items
     .filter(
       (it) =>
@@ -2403,7 +2439,7 @@ function bindFileRowEvents(container, items) {
       const vm = document.getElementById("viewerModal");
       if (vm && !vm.classList.contains("hidden")) return;
       topWarmCandidates.forEach((it) => prefetchPreview(it));
-    }, IS_CN_EDGE_HOST ? 200 : 350);
+    }, cnFastWarm ? 200 : 350);
   }
 
   container.querySelectorAll(".act-preview").forEach((btn) => {
@@ -2667,6 +2703,22 @@ function renderContributorProfile(authorId) {
   const buildCrestSvg = (uid) =>
     `<svg class="badge-crest-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><defs><linearGradient id="${uid}" x1="4" y1="2" x2="20" y2="22" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#FEF08A"/><stop offset="55%" stop-color="#F59E0B"/><stop offset="100%" stop-color="#F472B6"/></linearGradient></defs><path d="M12 2L4.5 5.2v5.8c0 5 3.2 9.5 7.5 11 4.3-1.5 7.5-6 7.5-11V5.2L12 2z" fill="url(#${uid})" stroke="#FEF9C3" stroke-width="1.5" stroke-linejoin="round"/><path d="M13 6.8L8.8 12.6h3.1l-.9 4.6 4.2-5.8h-3.1l.9-4.6z" fill="#1E1B4B"/></svg>`;
 
+  const buildSakuraSvg = (uid) =>
+    `<svg class="badge-crest-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><defs><linearGradient id="${uid}" x1="3" y1="3" x2="21" y2="21" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#FFE4E6"/><stop offset="55%" stop-color="#FDA4AF"/><stop offset="100%" stop-color="#FDE047"/></linearGradient></defs><path d="M12 2.5c1.5 2.4 2.2 4.6 1.2 6.8 2.1-1.3 4.5-1.1 6.8.1-1.6 2.2-3.4 3.5-5.7 3.6 1.9 1.6 2.6 3.9 2.2 6.5-2.5-.8-4.4-2.2-5.3-4.3-.9 2.1-2.8 3.5-5.3 4.3-.4-2.6.3-4.9 2.2-6.5-2.3-.1-4.1-1.4-5.7-3.6 2.3-1.2 4.7-1.4 6.8-.1-1-2.2-.3-4.4 1.2-6.8l.8 1.4.8-1.4z" fill="url(#${uid})" stroke="#FFF1F2" stroke-width="1.2" stroke-linejoin="round"/><circle cx="12" cy="12" r="2.2" fill="#881337"/></svg>`;
+
+  const extraBadgesHtml = (Array.isArray(author.extraBadges) ? author.extraBadges : [])
+    .filter((b) => b && b.label)
+    .map((b, idx) => {
+      const styleCls = b.style === "luojia" ? "profile-badge--luojia" : "profile-badge--gold";
+      const iconHtml = b.style === "luojia" ? buildSakuraSvg(`sakuraBadgeGrad${idx}`) : "";
+      const inner = `${iconHtml}<span>${escapeHtml(b.label)}</span>`;
+      if (b.url && /^https?:\/\//i.test(b.url)) {
+        return `<a class="profile-badge ${styleCls}" href="${escapeHtml(b.url)}" target="_blank" rel="noopener" title="访问 ${escapeHtml(b.label)} 相关站点">${inner}</a>`;
+      }
+      return `<span class="profile-badge ${styleCls}">${inner}</span>`;
+    })
+    .join("");
+
   const badgesHtml = isTeacher
     ? `
       <span class="profile-badge profile-badge--teacher">🎓 特邀授业老师</span>
@@ -2675,11 +2727,20 @@ function renderContributorProfile(authorId) {
     : `
       <span class="profile-badge profile-badge--grade">${escapeHtml(author.grade || "贡献者")}</span>
       ${isMaintainer ? `<span class="profile-badge profile-badge--maintainer">${buildCrestSvg("crestBadgeGrad")}<span>${escapeHtml(author.roleLabel)}</span></span>` : ""}
+      ${extraBadgesHtml}
     `;
 
   const homepageBtnLabel = author.homepageLabel || (isTeacher ? "🎓 学术与招生主页 ↗" : "🌐 个人主页 ↗");
+  const extraLinksHtml = (Array.isArray(author.extraLinks) ? author.extraLinks : [])
+    .filter((ex) => ex && ex.label && ex.url && /^https?:\/\//i.test(ex.url))
+    .map(
+      (ex) =>
+        `<a class="secondary-btn small-btn" href="${escapeHtml(ex.url)}" target="_blank" rel="noopener">${escapeHtml(ex.label)}</a>`
+    )
+    .join("");
   const actionsHtml = `
     ${safeHomepage ? `<a class="primary-btn small-btn ${isTeacher ? "teacher-cta-btn" : ""}" href="${escapeHtml(safeHomepage)}" target="_blank" rel="noopener">${escapeHtml(homepageBtnLabel)}</a>` : ""}
+    ${extraLinksHtml}
     ${safeGithub ? `<a class="secondary-btn small-btn" href="${escapeHtml(safeGithub)}" target="_blank" rel="noopener">GitHub 主页</a>` : ""}
   `;
 
@@ -3608,7 +3669,7 @@ async function openViewer(item, imagePeers = null) {
         <p>首次加载后将自动缓存在本机，二次打开瞬间直出</p>
         <div class="pdf-progress-wrap"><div class="pdf-progress-bar" id="htmlProgressBar" style="width:20%;"></div></div>
       </div>`;
-    const fullScreenHttpsUrl = `${getEdgeFileUrl(item)}?render=1`;
+    const fullScreenHttpsUrl = `${IS_CN_EDGE_HOST ? getEdgeFileUrl(item) : getCnEdgeFileUrl(item)}?render=1`;
     if (altBtn) {
       altBtn.textContent = "新标签全屏";
       altBtn.classList.remove("hidden");
@@ -3736,7 +3797,8 @@ async function loadPdfDocument(item) {
   // Hybrid Fast Path: on mobile only download tiny PDFs (<= 1.5 MB) whole; everything larger streams
   // only EOF xref + Page 1 via pure 256 KB Range chunks so domestic 4G/5G never waits 15s for a 5 MB file!
   const isMobileView = window.innerWidth <= 960;
-  const singleShotLimit = IS_CN_EDGE_HOST ? (isMobileView ? 8.0 : 15.0) : (isMobileView ? 1.5 : 3.0);
+  const cnFastPdf = usesCnEdgePrimary();
+  const singleShotLimit = cnFastPdf ? (isMobileView ? 8.0 : 15.0) : (isMobileView ? 1.5 : 3.0);
   const useSingleShot = !item.s || item.s <= singleShotLimit;
   if (useSingleShot) {
     try {
@@ -3772,12 +3834,13 @@ async function loadPdfDocument(item) {
       let stallTimer = null;
       let hardTimer = null;
       try {
+        const isCnCand = IS_CN_EDGE_HOST || candUrl.startsWith(CN_EDGE_ORIGIN + "/");
         const rangeOpts = {
           url: candUrl,
           ...cmapOpts,
           rangeChunkSize: chunkSize,
-          disableAutoFetch: !IS_CN_EDGE_HOST,
-          disableStream: !IS_CN_EDGE_HOST,
+          disableAutoFetch: !isCnCand,
+          disableStream: !isCnCand,
         };
         if (item.len && item.len > 0) rangeOpts.length = item.len;
         loadingTask = pdfjsLib.getDocument(rangeOpts);
