@@ -18,7 +18,12 @@ const GISCUS_CONFIG = {
 const QQ_GROUP = "1075072637";
 const QQ_GROUP_2 = "730283593";
 
+const IS_CN_EDGE_HOST =
+  location.hostname === "whu-eis-open-source.tsinbei.cn" ||
+  location.hostname.endsWith(".tsinbei.cn");
+
 const IS_EDGE_HOST =
+  IS_CN_EDGE_HOST ||
   location.hostname === "189324.xyz" ||
   location.hostname.endsWith(".189324.xyz") ||
   location.hostname === "whueis.dotuli.com" ||
@@ -811,6 +816,12 @@ function ensurePdfWorkerUrl() {
   if (_pdfWorkerBlobUrl) return Promise.resolve(_pdfWorkerBlobUrl);
   if (_pdfWorkerPromise) return _pdfWorkerPromise;
   _pdfWorkerPromise = (async () => {
+    // On China Mainland ICP-filed EdgeOne hosts (tsinbei.cn), load same-origin Brotli worker directly over
+    // the warm HTTP/2 connection — zero extra DNS/TLS handshake & zero ArrayBuffer->Blob startup delay!
+    if (IS_CN_EDGE_HOST) {
+      _pdfUseNpmCmaps = false;
+      return "./vendor/pdfjs/pdf.worker.min.js?v=9";
+    }
     // Load 1.08 MB pdf.worker.min.js from Aliyun Mainland China CDN (registry.npmmirror.com, 20ms ping, ~4.8 MB/s!)
     // and wrap in a same-origin Blob URL so zero overseas bandwidth is spent on PDF.js engine!
     try {
@@ -834,39 +845,39 @@ function ensurePdfWorkerUrl() {
 }
 
 function getPdfCmapOpts() {
-  return _pdfUseNpmCmaps
-    ? {
-        cMapUrl: `${PDFJS_NPM_BASE}/cmaps/`,
-        cMapPacked: true,
-        standardFontDataUrl: `${PDFJS_NPM_BASE}/standard_fonts/`,
-      }
-    : {
-        cMapUrl: "./vendor/pdfjs/cmaps/",
-        cMapPacked: true,
-      };
+  if (IS_CN_EDGE_HOST || !_pdfUseNpmCmaps) {
+    return {
+      cMapUrl: "./vendor/pdfjs/cmaps/",
+      cMapPacked: true,
+      standardFontDataUrl: `${PDFJS_NPM_BASE}/standard_fonts/`,
+    };
+  }
+  return {
+    cMapUrl: `${PDFJS_NPM_BASE}/cmaps/`,
+    cMapPacked: true,
+    standardFontDataUrl: `${PDFJS_NPM_BASE}/standard_fonts/`,
+  };
 }
 
 function warmPdfWorkerOnce() {
   if (_pdfCmapsWarmed) return;
   _pdfCmapsWarmed = true;
-  // Pre-warm core Chinese CMap tables from Mainland China npmmirror CDN into sw.js cache (ZERO overseas traffic!)
+  const cmapBase = IS_CN_EDGE_HOST ? "./vendor/pdfjs/cmaps" : `${PDFJS_NPM_BASE}/cmaps`;
   [
-    `${PDFJS_NPM_BASE}/cmaps/Adobe-GB1-UCS2.bcmap`,
-    `${PDFJS_NPM_BASE}/cmaps/UniGB-UTF16-H.bcmap`,
-    `${PDFJS_NPM_BASE}/cmaps/UniGB-UCS2-H.bcmap`,
+    `${cmapBase}/Adobe-GB1-UCS2.bcmap`,
+    `${cmapBase}/UniGB-UTF16-H.bcmap`,
+    `${cmapBase}/UniGB-UCS2-H.bcmap`,
   ].forEach((u) => fetch(u, { priority: "low" }).catch(() => {}));
 }
 
 async function ensurePdfJs() {
   warmPdfWorkerOnce();
   if (window.pdfjsLib && window.pdfjsLib.GlobalWorkerOptions.workerSrc) return window.pdfjsLib;
+  const pdfMainSources = IS_CN_EDGE_HOST
+    ? ["./vendor/pdfjs/pdf.min.js?v=9", `${PDFJS_NPM_BASE}/build/pdf.min.js`]
+    : [`${PDFJS_NPM_BASE}/build/pdf.min.js`, "./vendor/pdfjs/pdf.min.js?v=9"];
   const [, workerUrl] = await Promise.all([
-    window.pdfjsLib
-      ? Promise.resolve()
-      : loadScriptWithFallback([
-          `${PDFJS_NPM_BASE}/build/pdf.min.js`,
-          "./vendor/pdfjs/pdf.min.js?v=9",
-        ]),
+    window.pdfjsLib ? Promise.resolve() : loadScriptWithFallback(pdfMainSources),
     ensurePdfWorkerUrl(),
   ]);
   if (window.pdfjsLib) {
@@ -877,14 +888,14 @@ async function ensurePdfJs() {
 
 async function ensureDocxPreview() {
   if (window.docx && window.docx.renderAsync) return window.docx;
-  await loadScriptWithFallback([
-    "https://registry.npmmirror.com/jszip/3.10.1/files/dist/jszip.min.js",
-    "./vendor/docx/jszip.min.js?v=26",
-  ]);
-  await loadScriptWithFallback([
-    "https://registry.npmmirror.com/docx-preview/0.3.3/files/dist/docx-preview.min.js",
-    "./vendor/docx/docx-preview.min.js?v=26",
-  ]);
+  const jszipSources = IS_CN_EDGE_HOST
+    ? ["./vendor/docx/jszip.min.js?v=26", "https://registry.npmmirror.com/jszip/3.10.1/files/dist/jszip.min.js"]
+    : ["https://registry.npmmirror.com/jszip/3.10.1/files/dist/jszip.min.js", "./vendor/docx/jszip.min.js?v=26"];
+  const docxSources = IS_CN_EDGE_HOST
+    ? ["./vendor/docx/docx-preview.min.js?v=26", "https://registry.npmmirror.com/docx-preview/0.3.3/files/dist/docx-preview.min.js"]
+    : ["https://registry.npmmirror.com/docx-preview/0.3.3/files/dist/docx-preview.min.js", "./vendor/docx/docx-preview.min.js?v=26"];
+  await loadScriptWithFallback(jszipSources);
+  await loadScriptWithFallback(docxSources);
   return window.docx;
 }
 
@@ -921,11 +932,11 @@ function cachePdfDoc(key, entry) {
   }
 }
 
-async function fetchStreamWithProgress(url, onProgress, signal = null, onHeaders = null) {
+async function fetchStreamWithProgress(url, onProgress, signal = null, onHeaders = null, expectedBytes = 0) {
   const resp = await fetch(url, signal ? { signal } : undefined);
   if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
   if (onHeaders) onHeaders();
-  const total = Number(resp.headers.get("content-length") || "0");
+  const total = Number(resp.headers.get("content-length") || "0") || Number(expectedBytes || 0);
   if (!onProgress || !resp.body || !total) {
     const buf = await resp.arrayBuffer();
     if (onProgress) onProgress(100);
@@ -953,7 +964,7 @@ async function fetchStreamWithProgress(url, onProgress, signal = null, onHeaders
 
 // Staggered Hedged Fetch: fires #1 CDN immediately; if TTFB stalls >1.5s on a congested domestic carrier,
 // automatically hedges #2 CDN in parallel, takes whichever finishes first, and aborts the slower stream!
-function fetchHedgedPair(urlA, urlB, onProgress, hedgeDelayMs = 1200) {
+function fetchHedgedPair(urlA, urlB, onProgress, hedgeDelayMs = 1200, expectedBytes = 0) {
   return new Promise((resolve, reject) => {
     const ctrlA = new AbortController();
     const ctrlB = new AbortController();
@@ -999,7 +1010,7 @@ function fetchHedgedPair(urlA, urlB, onProgress, hedgeDelayMs = 1200) {
       startedB = true;
       fetchStreamWithProgress(urlB, makeProg("B"), ctrlB.signal, () => {
         if (!progressOwner) progressOwner = "B";
-      })
+      }, expectedBytes)
         .then((buf) => {
           if (buf && buf.byteLength > 0) finishOk(buf, "B");
           else handleFail("B");
@@ -1017,7 +1028,7 @@ function fetchHedgedPair(urlA, urlB, onProgress, hedgeDelayMs = 1200) {
       headersReceived = true;
       clearTimeout(hedgeTimer);
       if (!progressOwner) progressOwner = "A";
-    })
+    }, expectedBytes)
       .then((buf) => {
         if (buf && buf.byteLength > 0) finishOk(buf, "A");
         else handleFail("A");
@@ -1039,17 +1050,20 @@ function fetchBufferSmart(item, onProgress = null, preferEdgeFirst = false) {
   const cands = preferEdgeFirst
     ? [...new Set([getEdgeFileUrl(item), ...getPreviewCandidates(item)])]
     : getPreviewCandidates(item);
-  const hedgeMs = !item.s || item.s <= 2.0 ? 900 : 1400;
+  const expectedBytes = (item && item.len) || 0;
+  const hedgeMs = IS_CN_EDGE_HOST
+    ? (!item.s || item.s <= 2.0 ? 1500 : 2500)
+    : (!item.s || item.s <= 2.0 ? 900 : 1400);
 
   const prom = (async () => {
     if (cands.length >= 2) {
       try {
-        const buf = await fetchHedgedPair(cands[0], cands[1], onProgress, hedgeMs);
+        const buf = await fetchHedgedPair(cands[0], cands[1], onProgress, hedgeMs, expectedBytes);
         if (buf && buf.byteLength > 0) return buf;
       } catch {}
       for (const cand of cands.slice(2)) {
         try {
-          const buf = await fetchStreamWithProgress(cand, onProgress);
+          const buf = await fetchStreamWithProgress(cand, onProgress, null, null, expectedBytes);
           if (buf && buf.byteLength > 0) return buf;
         } catch {}
       }
@@ -1057,14 +1071,14 @@ function fetchBufferSmart(item, onProgress = null, preferEdgeFirst = false) {
     }
     for (const cand of cands) {
       try {
-        const buf = await fetchStreamWithProgress(cand, onProgress);
+        const buf = await fetchStreamWithProgress(cand, onProgress, null, null, expectedBytes);
         if (buf && buf.byteLength > 0) return buf;
       } catch {}
     }
     return null;
   })();
 
-  if (key && (!item.s || item.s <= 6.5)) {
+  if (key && (!item.s || item.s <= 12.0)) {
     _fileBufCache.set(key, prom);
     while (_fileBufCache.size > FILE_BUF_CACHE_MAX) {
       const oldest = _fileBufCache.keys().next().value;
@@ -1086,10 +1100,10 @@ function prefetchPreview(item) {
   } else if (item.k === "pdf") {
     ensurePdfJs().catch(() => {});
     const isMob = window.innerWidth <= 960;
-    const singleLim = isMob ? 1.5 : 3.0;
+    const singleLim = IS_CN_EDGE_HOST ? (isMob ? 4.0 : 8.0) : (isMob ? 1.5 : 3.0);
     if (!item.s || item.s <= singleLim) {
       fetchBufferSmart(item, null, false).catch(() => {});
-    } else {
+    } else if (!IS_CN_EDGE_HOST) {
       fetch(getFastEdgeUrl(item), { headers: { Range: "bytes=0-524287" }, priority: "low" }).catch(() => {});
     }
   } else if (item.k === "doc" && lower.endsWith(".docx")) {
@@ -1192,7 +1206,7 @@ let galleryState = {
 // ================= Initialization =================
 async function loadLocalContributors() {
   try {
-    const r = await fetch("./data/contributors.json?v=67");
+    const r = await fetch("./data/contributors.json?v=68");
     if (r.ok) {
       const data = await r.json();
       if (Array.isArray(data.contributors)) {
@@ -1445,7 +1459,7 @@ function mergeSemesterCourses(courses) {
 function ensureSemesterShard(semCode) {
   if (!semCode || FULL_CATALOG_READY || LOADED_SEMS.has(semCode)) return Promise.resolve(true);
   if (SEM_PROMISES.has(semCode)) return SEM_PROMISES.get(semCode);
-  const prom = fetchJsonRetry(`./data/sem/${encodeURIComponent(semCode)}.json?v=67`, 3).then((shard) => {
+  const prom = fetchJsonRetry(`./data/sem/${encodeURIComponent(semCode)}.json?v=68`, 3).then((shard) => {
     if (shard && Array.isArray(shard.courses)) {
       if (shard.rev) CATALOG.rev = shard.rev;
       mergeSemesterCourses(shard.courses);
@@ -1466,7 +1480,7 @@ let _fullCatalogPromise = null;
 function ensureFullCatalogLoaded() {
   if (FULL_CATALOG_READY) return Promise.resolve(true);
   if (_fullCatalogPromise) return _fullCatalogPromise;
-  _fullCatalogPromise = fetchJsonRetry("./data/catalog.json?v=67", 3).then((fullCat) => {
+  _fullCatalogPromise = fetchJsonRetry("./data/catalog.json?v=68", 3).then((fullCat) => {
     if (fullCat) {
       mergeFullCatalog(fullCat);
       CATALOG.semesters.forEach((s) => LOADED_SEMS.add(s.id.split("-")[0]));
@@ -2367,16 +2381,29 @@ function bindFileRowEvents(container, items) {
   if (hasPdf) ensurePdfJs().catch(() => {});
   if (hasOffice) preconnectOfficeOnce();
 
-  // Silently warm top 2 visible PDF/DOCX items while user reads the file list (huge perceived speedup on China 4G!)
+  // Silently warm top visible previewable items while user reads the file list (instant click-to-open!)
+  const isMobWarm = window.innerWidth <= 960;
+  const maxWarmSize = IS_CN_EDGE_HOST ? (isMobWarm ? 2.5 : 5.0) : (isMobWarm ? 1.5 : 3.0);
+  const warmCount = IS_CN_EDGE_HOST && !isMobWarm ? 3 : 2;
   const topWarmCandidates = items
-    .filter((it) => it && !it.r && (it.k === "pdf" || (it.k === "doc" && (it.n || "").toLowerCase().endsWith(".docx"))))
-    .slice(0, 2);
+    .filter(
+      (it) =>
+        it &&
+        !it.r &&
+        (!it.s || it.s <= maxWarmSize) &&
+        (it.k === "pdf" ||
+          (it.k === "doc" && (it.n || "").toLowerCase().endsWith(".docx")) ||
+          isHtmlItem(it) ||
+          it.k === "img" ||
+          it.k === "code")
+    )
+    .slice(0, warmCount);
   if (topWarmCandidates.length) {
     setTimeout(() => {
       const vm = document.getElementById("viewerModal");
       if (vm && !vm.classList.contains("hidden")) return;
       topWarmCandidates.forEach((it) => prefetchPreview(it));
-    }, 350);
+    }, IS_CN_EDGE_HOST ? 200 : 350);
   }
 
   container.querySelectorAll(".act-preview").forEach((btn) => {
@@ -3392,9 +3419,10 @@ function renderOfficeEmbed(item, body, altBtn) {
   body.innerHTML = `
     <div class="office-stage">
       <div class="office-loading-overlay" id="officeLoadingMask">
-        <h3>正在通过边缘加速加载在线预览…</h3>
-        <p>首次加载 PPT / Word 约需 1–3 秒，也可直接下载原件本地查看</p>
+        <h3>正在通过在线 Office 引擎加载预览…</h3>
+        <p>首次加载 PPT / 旧版 Word 约需 1–3 秒，也可以直接高速下载本地打开</p>
         <div class="pdf-progress-wrap"><div class="pdf-progress-bar" style="width:65%;"></div></div>
+        <a class="primary-btn" style="margin-top:14px;" href="${escapeHtml(getEdgeUrl(item, true))}">国内高速下载原件</a>
       </div>
       <iframe id="officeIframe" class="viewer-iframe" src="${escapeHtml(officeSrc)}" title="${escapeHtml(item.n)}"></iframe>
     </div>`;
@@ -3708,7 +3736,7 @@ async function loadPdfDocument(item) {
   // Hybrid Fast Path: on mobile only download tiny PDFs (<= 1.5 MB) whole; everything larger streams
   // only EOF xref + Page 1 via pure 256 KB Range chunks so domestic 4G/5G never waits 15s for a 5 MB file!
   const isMobileView = window.innerWidth <= 960;
-  const singleShotLimit = isMobileView ? 1.5 : 3.0;
+  const singleShotLimit = IS_CN_EDGE_HOST ? (isMobileView ? 8.0 : 15.0) : (isMobileView ? 1.5 : 3.0);
   const useSingleShot = !item.s || item.s <= singleShotLimit;
   if (useSingleShot) {
     try {
@@ -3748,8 +3776,8 @@ async function loadPdfDocument(item) {
           url: candUrl,
           ...cmapOpts,
           rangeChunkSize: chunkSize,
-          disableAutoFetch: true,
-          disableStream: true,
+          disableAutoFetch: !IS_CN_EDGE_HOST,
+          disableStream: !IS_CN_EDGE_HOST,
         };
         if (item.len && item.len > 0) rangeOpts.length = item.len;
         loadingTask = pdfjsLib.getDocument(rangeOpts);
