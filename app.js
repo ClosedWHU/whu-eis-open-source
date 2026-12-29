@@ -1238,10 +1238,12 @@ let galleryState = {
   index: -1,
 };
 
+let CONTRIBUTORS_LOADED = false;
+
 // ================= Initialization =================
 async function loadLocalContributors() {
   try {
-    const r = await fetch("./data/contributors.json?v=69");
+    const r = await fetch("./data/contributors.json?v=70");
     if (r.ok) {
       const data = await r.json();
       if (Array.isArray(data.contributors)) {
@@ -1251,6 +1253,43 @@ async function loadLocalContributors() {
     }
   } catch {}
   CONTRIBUTORS = [];
+}
+
+function mergeContributorLists(localList, liveList) {
+  const localById = new Map();
+  (localList || []).forEach((c) => {
+    if (c && c.id) localById.set(c.id.toLowerCase(), c);
+  });
+  const merged = [];
+  const seen = new Set();
+  (liveList || []).forEach((live) => {
+    if (!live || !live.id) return;
+    const key = live.id.toLowerCase();
+    seen.add(key);
+    const loc = localById.get(key);
+    if (!loc) {
+      merged.push(live);
+      return;
+    }
+    const useLocalAvatar =
+      loc.avatar && loc.avatar.startsWith("./assets/avatars/") && (!live.avatar || /^https?:\/\//i.test(live.avatar));
+    merged.push({
+      ...loc,
+      ...live,
+      avatar: useLocalAvatar ? loc.avatar : live.avatar || loc.avatar,
+      roleLabel: live.roleLabel || loc.roleLabel,
+      homepageLabel: live.homepageLabel || loc.homepageLabel,
+      extraBadges: Array.isArray(live.extraBadges) && live.extraBadges.length ? live.extraBadges : loc.extraBadges,
+      extraLinks: Array.isArray(live.extraLinks) && live.extraLinks.length ? live.extraLinks : loc.extraLinks,
+      notes: Array.isArray(live.notes) && live.notes.length >= (loc.notes || []).length ? live.notes : loc.notes,
+    });
+  });
+  (localList || []).forEach((loc) => {
+    if (loc && loc.id && !seen.has(loc.id.toLowerCase())) {
+      merged.push(loc);
+    }
+  });
+  return merged;
 }
 
 function indexContributorFiles() {
@@ -1278,17 +1317,18 @@ function refreshLiveContributorsInBackground() {
     .then((r) => (r.ok ? r.json() : null))
     .then((data) => {
       if (!data || !Array.isArray(data.contributors) || !data.contributors.length) return;
-      const oldSig = JSON.stringify(CONTRIBUTORS);
-      const newSig = JSON.stringify(data.contributors);
-      if (oldSig !== newSig) {
-        data.contributors.forEach((a) => {
-          (a.notes || []).forEach((nb) => {
-            (nb.files || []).forEach((f) => {
-              f._fromLive = true;
-            });
+      data.contributors.forEach((a) => {
+        (a.notes || []).forEach((nb) => {
+          (nb.files || []).forEach((f) => {
+            f._fromLive = true;
           });
         });
-        CONTRIBUTORS = data.contributors;
+      });
+      const merged = mergeContributorLists(CONTRIBUTORS, data.contributors);
+      const oldSig = JSON.stringify(CONTRIBUTORS);
+      const newSig = JSON.stringify(merged);
+      if (oldSig !== newSig) {
+        CONTRIBUTORS = merged;
         indexContributorFiles();
         if (state.mode === "contribute" || state.mode === "contributor" || (state.mode === "course" && state.activeFolder === "笔记")) {
           handleHashRoute();
@@ -1494,7 +1534,7 @@ function mergeSemesterCourses(courses) {
 function ensureSemesterShard(semCode) {
   if (!semCode || FULL_CATALOG_READY || LOADED_SEMS.has(semCode)) return Promise.resolve(true);
   if (SEM_PROMISES.has(semCode)) return SEM_PROMISES.get(semCode);
-  const prom = fetchJsonRetry(`./data/sem/${encodeURIComponent(semCode)}.json?v=69`, 3).then((shard) => {
+  const prom = fetchJsonRetry(`./data/sem/${encodeURIComponent(semCode)}.json?v=70`, 3).then((shard) => {
     if (shard && Array.isArray(shard.courses)) {
       if (shard.rev) CATALOG.rev = shard.rev;
       mergeSemesterCourses(shard.courses);
@@ -1515,7 +1555,7 @@ let _fullCatalogPromise = null;
 function ensureFullCatalogLoaded() {
   if (FULL_CATALOG_READY) return Promise.resolve(true);
   if (_fullCatalogPromise) return _fullCatalogPromise;
-  _fullCatalogPromise = fetchJsonRetry("./data/catalog.json?v=69", 3).then((fullCat) => {
+  _fullCatalogPromise = fetchJsonRetry("./data/catalog.json?v=70", 3).then((fullCat) => {
     if (fullCat) {
       mergeFullCatalog(fullCat);
       CATALOG.semesters.forEach((s) => LOADED_SEMS.add(s.id.split("-")[0]));
@@ -1550,10 +1590,13 @@ async function init() {
 
   // Step 2: Load tiny local contributors.json immediately (zero 511KB catalog contention on first PDF open!)
   loadLocalContributors().then(() => {
+    CONTRIBUTORS_LOADED = true;
     indexContributorFiles();
     renderSidebar();
     if (state.mode === "contribute") {
       renderContribute();
+    } else if (state.mode === "contributor") {
+      handleHashRoute();
     } else if (state.mode === "course" && state.activeFolder === "笔记") {
       const c = findCourseForRoute(state.activeCourseId);
       if (c && document.getElementById("courseContentArea")) renderCourseContent(c);
@@ -2032,6 +2075,11 @@ function renderCourseContent(course) {
       area.innerHTML = `<div class="empty-box"><h3>没找到匹配文件</h3><p>换个关键词试试吧。</p></div>`;
       return;
     }
+    const extractYearScore = (it) => {
+      const m = /(20[0-3]\d)/.exec(`${it.n || ""} ${it.p || ""}`);
+      return m ? Number(m[1]) : 0;
+    };
+    matched.sort((a, b) => extractYearScore(b) - extractYearScore(a));
     const slice = matched.slice(0, state.visibleLimit);
     let mHtml = `<div class="file-list">${slice.map((it, i) => buildFileRowHtml(it, i)).join("")}</div>`;
     if (matched.length > state.visibleLimit) {
@@ -2679,6 +2727,17 @@ function renderContributorProfile(authorId) {
   );
 
   if (!author) {
+    if (!CONTRIBUTORS_LOADED) {
+      stage.innerHTML = `
+        <div class="profile-back-row">
+          <a class="friends-entry-btn" href="#/contribute">← 返回贡献者致谢墙</a>
+        </div>
+        <section class="bento-card empty-box">
+          <h3>✨ 正在加载贡献者主页…</h3>
+          <p>片刻即达，请稍候。</p>
+        </section>`;
+      return;
+    }
     stage.innerHTML = `
       <div class="profile-back-row">
         <a class="friends-entry-btn" href="#/contribute">← 返回贡献者致谢墙</a>
@@ -3713,9 +3772,29 @@ async function openViewer(item, imagePeers = null) {
   } else if (item.k === "ppt" || item.k === "doc" || item.k === "xls") {
     renderOfficeEmbed(item, body, altBtn);
   } else if (item.k === "img") {
-    if (Array.isArray(imagePeers) && imagePeers.length > 1) {
-      const idx = Math.max(0, imagePeers.findIndex((x) => x.p === item.p));
-      galleryState = { items: imagePeers, index: idx };
+    let peers = Array.isArray(imagePeers) && imagePeers.length > 1 ? imagePeers : null;
+    if (!peers && item.p && item.p.includes("/")) {
+      const dir = item.p.slice(0, item.p.lastIndexOf("/") + 1);
+      const seenPaths = new Set();
+      const sibs = [];
+      const collect = (arr) => {
+        (arr || []).forEach((x) => {
+          if (x && x.k === "img" && !x.r && x.p && x.p.startsWith(dir) && !x.p.slice(dir.length).includes("/") && !seenPaths.has(x.p)) {
+            seenPaths.add(x.p);
+            sibs.push(x);
+          }
+        });
+      };
+      ALL_COURSES.forEach((c) => collect(c.files));
+      collect(ALL_FILES_FLAT);
+      if (sibs.length > 1) {
+        sibs.sort((a, b) => (a.n || "").localeCompare(b.n || "", "zh-Hans-CN", { numeric: true }));
+        peers = sibs;
+      }
+    }
+    if (peers && peers.length > 1) {
+      const idx = Math.max(0, peers.findIndex((x) => x.p === item.p));
+      galleryState = { items: peers, index: idx };
       if (imgCtrl) imgCtrl.classList.remove("hidden");
       renderGalleryImage(idx);
     } else {
@@ -3798,7 +3877,7 @@ async function loadPdfDocument(item) {
   // only EOF xref + Page 1 via pure 256 KB Range chunks so domestic 4G/5G never waits 15s for a 5 MB file!
   const isMobileView = window.innerWidth <= 960;
   const cnFastPdf = usesCnEdgePrimary();
-  const singleShotLimit = cnFastPdf ? (isMobileView ? 8.0 : 15.0) : (isMobileView ? 1.5 : 3.0);
+  const singleShotLimit = cnFastPdf ? (isMobileView ? 10.0 : 22.0) : (isMobileView ? 1.5 : 3.0);
   const useSingleShot = !item.s || item.s <= singleShotLimit;
   if (useSingleShot) {
     try {
@@ -4274,12 +4353,24 @@ function closeViewer() {
 }
 
 // ================= Controls & Events =================
+function syncSidebarAria() {
+  const sb = document.getElementById("sidebar");
+  if (!sb) return;
+  const isMobile = window.matchMedia("(max-width: 960px)").matches;
+  if (!isMobile) {
+    sb.removeAttribute("aria-hidden");
+    sb.classList.remove("open");
+    const bd = document.getElementById("sidebarBackdrop");
+    if (bd) bd.classList.add("hidden");
+  } else {
+    sb.setAttribute("aria-hidden", sb.classList.contains("open") ? "false" : "true");
+  }
+}
+
 function closeMobileSidebar() {
   const sb = document.getElementById("sidebar");
   sb.classList.remove("open");
-  if (window.matchMedia("(max-width: 960px)").matches) {
-    sb.setAttribute("aria-hidden", "true");
-  }
+  syncSidebarAria();
   document.getElementById("sidebarBackdrop").classList.add("hidden");
   if (document.getElementById("viewerModal").classList.contains("hidden")) {
     document.body.style.overflow = "";
@@ -4287,6 +4378,7 @@ function closeMobileSidebar() {
 }
 
 function bindGlobalEvents() {
+  syncSidebarAria();
   window.addEventListener("hashchange", handleHashRoute);
 
   document.getElementById("brandHome").addEventListener("click", (e) => {
@@ -4343,7 +4435,13 @@ function bindGlobalEvents() {
   document.getElementById("sidebarBackdrop").addEventListener("click", closeMobileSidebar);
 
   const searchInput = document.getElementById("globalSearch");
-  searchInput.addEventListener("input", (e) => handleGlobalSearch(e.target.value));
+  let _slashFocusAt = 0;
+  searchInput.addEventListener("input", (e) => {
+    if (Date.now() - _slashFocusAt < 120 && e.target.value.startsWith("/")) {
+      e.target.value = e.target.value.slice(1);
+    }
+    handleGlobalSearch(e.target.value);
+  });
   document.addEventListener("click", (e) => {
     if (!e.target.closest(".search-wrap")) {
       document.getElementById("searchDropdown").classList.add("hidden");
@@ -4354,7 +4452,10 @@ function bindGlobalEvents() {
     const inInput = document.activeElement && (document.activeElement.tagName === "INPUT" || document.activeElement.tagName === "TEXTAREA");
     if (e.key === "/" && !inInput && !modalOpen) {
       e.preventDefault();
+      e.stopPropagation();
+      _slashFocusAt = Date.now();
       searchInput.focus();
+      searchInput.select();
     } else if (e.key === "Escape") {
       document.getElementById("searchDropdown").classList.add("hidden");
       closeYearMenu();
@@ -4388,6 +4489,7 @@ function bindGlobalEvents() {
   });
 
   window.addEventListener("resize", () => {
+    syncSidebarAria();
     if (!pdfState.doc || document.getElementById("viewerModal").classList.contains("hidden")) return;
     clearTimeout(pdfState.resizeTimer);
     pdfState.resizeTimer = setTimeout(() => {
