@@ -923,6 +923,8 @@ async function ensureDocxPreview() {
   const docxSources = IS_CN_EDGE_HOST
     ? ["./vendor/docx/docx-preview.min.js?v=26", "https://registry.npmmirror.com/docx-preview/0.3.3/files/dist/docx-preview.min.js"]
     : ["https://registry.npmmirror.com/docx-preview/0.3.3/files/dist/docx-preview.min.js", "./vendor/docx/docx-preview.min.js?v=26"];
+  // Pre-fetch docx-preview into HTTP/SW cache in parallel while jszip loads & evaluates!
+  fetch(docxSources[0], { priority: "high" }).catch(() => {});
   await loadScriptWithFallback(jszipSources);
   await loadScriptWithFallback(docxSources);
   return window.docx;
@@ -934,6 +936,8 @@ const _fileBufCache = new Map(); // path -> Promise<ArrayBuffer|null>
 const FILE_BUF_CACHE_MAX = 12;
 const _pdfDocCache = new Map(); // path -> { doc, baseWidth, baseHeight, p1? }
 const PDF_CACHE_MAX = 3;
+const _docxDomCache = new Map(); // path|m/d -> { stageHtml, hasMath }
+const DOCX_CACHE_MAX = 4;
 let _officePreconnected = false;
 
 function preconnectOfficeOnce() {
@@ -1187,7 +1191,7 @@ function showToast(msg) {
 }
 
 // Embedded tiny 2.2KB-gzipped curriculum core for 0ms instant first paint (no waiting for 511KB catalog.json!)
-const CORE_CATALOG = {"repo":"wensikai439/whu-eis-open-source","branch":"main","releaseTag":"v1.0-large-files","rev":"95f7e9f","guide":[{"n":"2026版电子信息类培养方案.pdf","b":"指南","k":"pdf","s":2.49,"p":"00-培养方案与指南/2026版电子信息类培养方案.pdf","len":2607496},{"n":"AI试点班生存指南(wweiyi).pdf","b":"指南","k":"pdf","s":0.25,"p":"00-培养方案与指南/AI试点班生存指南(wweiyi).pdf"},{"n":"AI试点班课程时间线与知识树(wweiyi).md","b":"指南","k":"code","s":0.03,"p":"00-培养方案与指南/AI试点班课程时间线与知识树(wweiyi).md"},{"n":"电子信息学院2026届推免综合素质测评及学术活动加分指导意见.pdf","b":"指南","k":"pdf","s":0.24,"p":"00-培养方案与指南/电子信息学院2026届推免综合素质测评及学术活动加分指导意见.pdf"},{"n":"电子信息学院培养方案要点.md","b":"指南","k":"code","s":0.0,"p":"00-培养方案与指南/电子信息学院培养方案要点.md"},{"n":"实验报告模板.doc","b":"模板","k":"doc","s":0.09,"p":"00-培养方案与指南/通用实验报告模板/实验报告模板.doc"},{"n":"“AI+PPT制作”实验报告模板.doc","b":"模板","k":"doc","s":0.54,"p":"00-培养方案与指南/通用实验报告模板/补充资料/“AI+PPT制作”实验报告模板.doc"},{"n":"实验报告模板20230624.doc","b":"模板","k":"doc","s":0.11,"p":"00-培养方案与指南/通用实验报告模板/补充资料/实验报告模板20230624.doc"},{"n":"武汉大学教学实验报告模板-A4-g.doc","b":"模板","k":"doc","s":0.04,"p":"00-培养方案与指南/通用实验报告模板/补充资料/武汉大学教学实验报告模板-A4-g.doc"},{"n":"武汉大学教学实验报告模板-A4.doc","b":"模板","k":"doc","s":0.04,"p":"00-培养方案与指南/通用实验报告模板/补充资料/武汉大学教学实验报告模板-A4.doc"},{"n":"物理演示实验报告模版.doc","b":"模板","k":"doc","s":1.96,"p":"00-培养方案与指南/通用实验报告模板/补充资料/物理演示实验报告模版.doc"}],"semesters":[{"id":"01-大一上","label":"大一上","short":"大一上","courses":[{"id":"01-大一上/电工电子实验","name":"电工电子实验","cat":"专必","cr":"1.0","fc":8,"lc":0},{"id":"01-大一上/高数B1","name":"高数B1","cat":"公必","cr":"5.0","fc":84,"lc":1},{"id":"01-大一上/线代A","name":"线代A","cat":"公必","cr":"3.0","fc":33,"lc":1},{"id":"01-大一上/C++程序设计","name":"C++程序设计","cat":"公必","cr":"4.0","fc":220,"lc":1},{"id":"01-大一上/大学英语1","name":"大学英语1","cat":"公必","cr":"3.0","fc":8,"lc":0},{"id":"01-大一上/思修","name":"思修","cat":"公必","cr":"2.5","fc":4,"lc":0},{"id":"01-大一上/军理","name":"军理","cat":"公必","cr":"4.0","fc":3,"lc":0},{"id":"01-大一上/国安与四史","name":"国安与四史","cat":"公必","cr":"3.0","fc":2,"lc":0},{"id":"01-大一上/通识与选修","name":"通识与选修","cat":"公选","cr":"6.0","fc":16,"lc":0}]},{"id":"02-大一下","label":"大一下（含暑1）","short":"大一下","courses":[{"id":"02-大一下/数字系统基础-数电","name":"数字系统基础-数电","cat":"专必","cr":"3.5","fc":863,"lc":6},{"id":"02-大一下/暑1-程序设计实践","name":"暑1-程序设计实践","cat":"专必","cr":"2.0","fc":185,"lc":0},{"id":"02-大一下/暑1-工程训练-SmartCar","name":"暑1-工程训练-SmartCar","cat":"专选","cr":"1.0","fc":70,"lc":0},{"id":"02-大一下/算法与数据","name":"算法与数据","cat":"专选","cr":"3.0","fc":25,"lc":0},{"id":"02-大一下/空间科学概论","name":"空间科学概论","cat":"专选","cr":"2.0","fc":0,"lc":0},{"id":"02-大一下/工程制图与CAD","name":"工程制图与CAD","cat":"专选","cr":"2.0","fc":0,"lc":0},{"id":"02-大一下/高数B2","name":"高数B2","cat":"公必","cr":"5.0","fc":38,"lc":0},{"id":"02-大一下/大物A上","name":"大物A上","cat":"公必","cr":"4.0","fc":50,"lc":15},{"id":"02-大一下/马原","name":"马原","cat":"公必","cr":"2.5","fc":8,"lc":0},{"id":"02-大一下/史纲","name":"史纲","cat":"公必","cr":"2.5","fc":3,"lc":0},{"id":"02-大一下/大学英语2","name":"大学英语2","cat":"公必","cr":"3.0","fc":5,"lc":0},{"id":"02-大一下/心理健康","name":"心理健康","cat":"公必","cr":"2.0","fc":2,"lc":0},{"id":"02-大一下/自然科学经典导引","name":"自然科学经典导引","cat":"公必","cr":"2.0","fc":0,"lc":0}]},{"id":"03-大二上","label":"大二上","short":"大二上","courses":[{"id":"03-大二上/电子线路-模电","name":"电子线路-模电","cat":"专必","cr":"5.0","fc":337,"lc":4},{"id":"03-大二上/数学物理方法","name":"数学物理方法","cat":"专必","cr":"3.5","fc":223,"lc":7},{"id":"03-大二上/工程随机数学","name":"工程随机数学","cat":"专必","cr":"3.0","fc":223,"lc":4},{"id":"03-大二上/电工电子工程训练","name":"电工电子工程训练","cat":"专必","cr":"2.0","fc":2,"lc":0},{"id":"03-大二上/人工智能导论","name":"人工智能导论","cat":"专必","cr":"2.0","fc":16,"lc":0},{"id":"03-大二上/大物A下","name":"大物A下","cat":"公必","cr":"4.0","fc":272,"lc":4},{"id":"03-大二上/大物实验","name":"大物实验","cat":"公必","cr":"2.0","fc":35,"lc":0},{"id":"03-大二上/毛概","name":"毛概","cat":"公必","cr":"2.5","fc":45,"lc":1},{"id":"03-大二上/思政实践与劳动教育","name":"思政实践与劳动教育","cat":"公必","cr":"4.0","fc":0,"lc":0}]},{"id":"04-大二下","label":"大二下（含暑2）","short":"大二下","courses":[{"id":"04-大二下/信号与系统","name":"信号与系统","cat":"专必","cr":"3.5","fc":347,"lc":6},{"id":"04-大二下/微机原理与接口","name":"微机原理与接口","cat":"专必","cr":"2.5","fc":185,"lc":1},{"id":"04-大二下/电磁场理论","name":"电磁场理论","cat":"专必","cr":"3.0","fc":152,"lc":2},{"id":"04-大二下/高频电子线路","name":"高频电子线路","cat":"专必","cr":"3.0","fc":113,"lc":1},{"id":"04-大二下/传感器技术","name":"传感器技术","cat":"专必","cr":"2.0","fc":55,"lc":0},{"id":"04-大二下/最优化方法","name":"最优化方法","cat":"专必","cr":"2.0","fc":89,"lc":0},{"id":"04-大二下/电波传播","name":"电波传播","cat":"专必","cr":"2.5","fc":0,"lc":0},{"id":"04-大二下/应用光学与精密机械","name":"应用光学与精密机械","cat":"专必","cr":"5.5","fc":3,"lc":0},{"id":"04-大二下/计算机系统","name":"计算机系统","cat":"专必","cr":"3.0","fc":138,"lc":0},{"id":"04-大二下/互联网基础","name":"互联网基础","cat":"专选","cr":"2.0","fc":5,"lc":1},{"id":"04-大二下/暑2-专业选修模块","name":"暑2-专业选修模块","cat":"专选","cr":"2.0","fc":3,"lc":0},{"id":"04-大二下/习概","name":"习概","cat":"公必","cr":"3.0","fc":4,"lc":0}]},{"id":"05-大三上","label":"大三上","short":"大三上","courses":[{"id":"05-大三上/数字信号处理-DSP","name":"数字信号处理-DSP","cat":"专必","cr":"3.0","fc":67,"lc":9},{"id":"05-大三上/通信原理","name":"通信原理","cat":"专必","cr":"3.0","fc":82,"lc":3},{"id":"05-大三上/通信原理实验","name":"通信原理实验","cat":"专必","cr":"1.0","fc":7,"lc":0},{"id":"05-大三上/单片机-微处理器","name":"单片机-微处理器","cat":"专必","cr":"2.5","fc":796,"lc":2},{"id":"05-大三上/信息论基础","name":"信息论基础","cat":"专必","cr":"2.5","fc":31,"lc":1},{"id":"05-大三上/自动控制原理","name":"自动控制原理","cat":"专必","cr":"2.5","fc":10,"lc":0},{"id":"05-大三上/原子物理与量子力学","name":"原子物理与量子力学","cat":"专必","cr":"3.5","fc":5,"lc":0},{"id":"05-大三上/信号与通信实验","name":"信号与通信实验","cat":"专必","cr":"1.0","fc":1,"lc":0},{"id":"05-大三上/微波技术与电动力学","name":"微波技术与电动力学","cat":"专必","cr":"3.5","fc":0,"lc":0},{"id":"05-大三上/波动光学","name":"波动光学","cat":"专必","cr":"2.0","fc":0,"lc":0},{"id":"05-大三上/机器学习与AI实践","name":"机器学习与AI实践","cat":"专必","cr":"3.0","fc":68,"lc":0},{"id":"05-大三上/集成电路设计","name":"集成电路设计","cat":"专选","cr":"4.0","fc":55,"lc":1},{"id":"05-大三上/光通信技术","name":"光通信技术","cat":"专选","cr":"2.5","fc":7,"lc":0},{"id":"05-大三上/光电系统综合设计与训练","name":"光电系统综合设计与训练","cat":"专选","cr":"2.0","fc":19,"lc":0},{"id":"05-大三上/科学计算方法","name":"科学计算方法","cat":"专选","cr":"3.0","fc":72,"lc":1},{"id":"05-大三上/电子系统综合设计","name":"电子系统综合设计","cat":"专选","cr":"2.0","fc":1,"lc":0},{"id":"05-大三上/测控电路与误差理论","name":"测控电路与误差理论","cat":"专选","cr":"2.0","fc":0,"lc":0}]},{"id":"06-大三下","label":"大三下（含暑3）","short":"大三下","courses":[{"id":"06-大三下/电信网原理及综合实践","name":"电信网原理及综合实践","cat":"专必","cr":"3.0","fc":23,"lc":1},{"id":"06-大三下/天线原理","name":"天线原理","cat":"专必","cr":"3.0","fc":0,"lc":0},{"id":"06-大三下/射频电路","name":"射频电路","cat":"专必","cr":"3.0","fc":0,"lc":0},{"id":"06-大三下/深度学习","name":"深度学习","cat":"专必","cr":"2.0","fc":31,"lc":0},{"id":"06-大三下/光电检测与实验","name":"光电检测与实验","cat":"专必","cr":"4.0","fc":0,"lc":0},{"id":"06-大三下/计算机网络","name":"计算机网络","cat":"专选","cr":"3.0","fc":1,"lc":0},{"id":"06-大三下/无线通信","name":"无线通信","cat":"专选","cr":"3.0","fc":0,"lc":0},{"id":"06-大三下/数字图像处理","name":"数字图像处理","cat":"专选","cr":"3.0","fc":0,"lc":0},{"id":"06-大三下/语音信号处理","name":"语音信号处理","cat":"专选","cr":"3.0","fc":0,"lc":0},{"id":"06-大三下/嵌入式系统设计","name":"嵌入式系统设计","cat":"专选","cr":"3.0","fc":0,"lc":0},{"id":"06-大三下/雷达原理与GNSS","name":"雷达原理与GNSS","cat":"专选","cr":"3.0","fc":0,"lc":0},{"id":"06-大三下/集成电路综合训练","name":"集成电路综合训练","cat":"专选","cr":"2.0","fc":0,"lc":0},{"id":"06-大三下/激光与光电子选修","name":"激光与光电子选修","cat":"专选","cr":"2.5","fc":0,"lc":0},{"id":"06-大三下/图像处理与机器视觉","name":"图像处理与机器视觉","cat":"专选","cr":"3.0","fc":0,"lc":0},{"id":"06-大三下/多核并行编程","name":"多核并行编程","cat":"专选","cr":"3.0","fc":56,"lc":0},{"id":"06-大三下/电子与通信专业实践","name":"电子与通信专业实践","cat":"专选","cr":"2.0","fc":0,"lc":0},{"id":"06-大三下/人工智能研究实践","name":"人工智能研究实践","cat":"专选","cr":"2.0","fc":0,"lc":0},{"id":"06-大三下/软件构造基础","name":"软件构造基础","cat":"专选","cr":"2.0","fc":0,"lc":0}]},{"id":"07-大四上","label":"大四上","short":"大四上","courses":[{"id":"07-大四上/企业实习","name":"企业实习","cat":"专必","cr":"1.0","fc":0,"lc":0},{"id":"07-大四上/科研能力训练实践","name":"科研能力训练实践","cat":"专选","cr":"2.0","fc":0,"lc":0},{"id":"07-大四上/电磁环境与仿真","name":"电磁环境与仿真","cat":"专选","cr":"3.0","fc":0,"lc":0},{"id":"07-大四上/智能系统设计实践","name":"智能系统设计实践","cat":"专选","cr":"2.0","fc":0,"lc":0},{"id":"07-大四上/跨学院选修课","name":"跨学院选修课","cat":"专选","cr":"6.0","fc":18,"lc":0}]},{"id":"08-大四下","label":"大四下","short":"大四下","courses":[{"id":"08-大四下/毕业论文（设计）","name":"毕业论文（设计）","cat":"专必","cr":"5.0","fc":0,"lc":0}]}]};
+const CORE_CATALOG = {"repo":"wensikai439/whu-eis-open-source","branch":"main","releaseTag":"v1.0-large-files","rev":"a4cdf19","guide":[{"n":"2026版电子信息类培养方案.pdf","b":"指南","k":"pdf","s":2.49,"p":"00-培养方案与指南/2026版电子信息类培养方案.pdf","len":2607496},{"n":"AI试点班生存指南(wweiyi).pdf","b":"指南","k":"pdf","s":0.25,"p":"00-培养方案与指南/AI试点班生存指南(wweiyi).pdf"},{"n":"AI试点班课程时间线与知识树(wweiyi).md","b":"指南","k":"code","s":0.03,"p":"00-培养方案与指南/AI试点班课程时间线与知识树(wweiyi).md"},{"n":"电子信息学院2026届推免综合素质测评及学术活动加分指导意见.pdf","b":"指南","k":"pdf","s":0.24,"p":"00-培养方案与指南/电子信息学院2026届推免综合素质测评及学术活动加分指导意见.pdf"},{"n":"电子信息学院培养方案要点.md","b":"指南","k":"code","s":0.0,"p":"00-培养方案与指南/电子信息学院培养方案要点.md"},{"n":"实验报告模板.doc","b":"模板","k":"doc","s":0.09,"p":"00-培养方案与指南/通用实验报告模板/实验报告模板.doc"},{"n":"“AI+PPT制作”实验报告模板.doc","b":"模板","k":"doc","s":0.54,"p":"00-培养方案与指南/通用实验报告模板/补充资料/“AI+PPT制作”实验报告模板.doc"},{"n":"实验报告模板20230624.doc","b":"模板","k":"doc","s":0.11,"p":"00-培养方案与指南/通用实验报告模板/补充资料/实验报告模板20230624.doc"},{"n":"武汉大学教学实验报告模板-A4-g.doc","b":"模板","k":"doc","s":0.04,"p":"00-培养方案与指南/通用实验报告模板/补充资料/武汉大学教学实验报告模板-A4-g.doc"},{"n":"武汉大学教学实验报告模板-A4.doc","b":"模板","k":"doc","s":0.04,"p":"00-培养方案与指南/通用实验报告模板/补充资料/武汉大学教学实验报告模板-A4.doc"},{"n":"物理演示实验报告模版.doc","b":"模板","k":"doc","s":1.96,"p":"00-培养方案与指南/通用实验报告模板/补充资料/物理演示实验报告模版.doc"}],"semesters":[{"id":"01-大一上","label":"大一上","short":"大一上","courses":[{"id":"01-大一上/电工电子实验","name":"电工电子实验","cat":"专必","cr":"1.0","fc":8,"lc":0},{"id":"01-大一上/高数B1","name":"高数B1","cat":"公必","cr":"5.0","fc":84,"lc":1},{"id":"01-大一上/线代A","name":"线代A","cat":"公必","cr":"3.0","fc":33,"lc":1},{"id":"01-大一上/C++程序设计","name":"C++程序设计","cat":"公必","cr":"4.0","fc":220,"lc":1},{"id":"01-大一上/大学英语1","name":"大学英语1","cat":"公必","cr":"3.0","fc":8,"lc":0},{"id":"01-大一上/思修","name":"思修","cat":"公必","cr":"2.5","fc":4,"lc":0},{"id":"01-大一上/军理","name":"军理","cat":"公必","cr":"4.0","fc":3,"lc":0},{"id":"01-大一上/国安与四史","name":"国安与四史","cat":"公必","cr":"3.0","fc":2,"lc":0},{"id":"01-大一上/通识与选修","name":"通识与选修","cat":"公选","cr":"6.0","fc":16,"lc":0}]},{"id":"02-大一下","label":"大一下（含暑1）","short":"大一下","courses":[{"id":"02-大一下/数字系统基础-数电","name":"数字系统基础-数电","cat":"专必","cr":"3.5","fc":863,"lc":6},{"id":"02-大一下/暑1-程序设计实践","name":"暑1-程序设计实践","cat":"专必","cr":"2.0","fc":185,"lc":0},{"id":"02-大一下/暑1-工程训练-SmartCar","name":"暑1-工程训练-SmartCar","cat":"专选","cr":"1.0","fc":70,"lc":0},{"id":"02-大一下/算法与数据","name":"算法与数据","cat":"专选","cr":"3.0","fc":25,"lc":0},{"id":"02-大一下/空间科学概论","name":"空间科学概论","cat":"专选","cr":"2.0","fc":0,"lc":0},{"id":"02-大一下/工程制图与CAD","name":"工程制图与CAD","cat":"专选","cr":"2.0","fc":0,"lc":0},{"id":"02-大一下/高数B2","name":"高数B2","cat":"公必","cr":"5.0","fc":38,"lc":0},{"id":"02-大一下/大物A上","name":"大物A上","cat":"公必","cr":"4.0","fc":50,"lc":15},{"id":"02-大一下/马原","name":"马原","cat":"公必","cr":"2.5","fc":8,"lc":0},{"id":"02-大一下/史纲","name":"史纲","cat":"公必","cr":"2.5","fc":3,"lc":0},{"id":"02-大一下/大学英语2","name":"大学英语2","cat":"公必","cr":"3.0","fc":5,"lc":0},{"id":"02-大一下/心理健康","name":"心理健康","cat":"公必","cr":"2.0","fc":2,"lc":0},{"id":"02-大一下/自然科学经典导引","name":"自然科学经典导引","cat":"公必","cr":"2.0","fc":0,"lc":0}]},{"id":"03-大二上","label":"大二上","short":"大二上","courses":[{"id":"03-大二上/电子线路-模电","name":"电子线路-模电","cat":"专必","cr":"5.0","fc":337,"lc":4},{"id":"03-大二上/数学物理方法","name":"数学物理方法","cat":"专必","cr":"3.5","fc":223,"lc":7},{"id":"03-大二上/工程随机数学","name":"工程随机数学","cat":"专必","cr":"3.0","fc":223,"lc":4},{"id":"03-大二上/电工电子工程训练","name":"电工电子工程训练","cat":"专必","cr":"2.0","fc":2,"lc":0},{"id":"03-大二上/人工智能导论","name":"人工智能导论","cat":"专必","cr":"2.0","fc":16,"lc":0},{"id":"03-大二上/大物A下","name":"大物A下","cat":"公必","cr":"4.0","fc":272,"lc":4},{"id":"03-大二上/大物实验","name":"大物实验","cat":"公必","cr":"2.0","fc":35,"lc":0},{"id":"03-大二上/毛概","name":"毛概","cat":"公必","cr":"2.5","fc":45,"lc":1},{"id":"03-大二上/思政实践与劳动教育","name":"思政实践与劳动教育","cat":"公必","cr":"4.0","fc":0,"lc":0}]},{"id":"04-大二下","label":"大二下（含暑2）","short":"大二下","courses":[{"id":"04-大二下/信号与系统","name":"信号与系统","cat":"专必","cr":"3.5","fc":347,"lc":6},{"id":"04-大二下/微机原理与接口","name":"微机原理与接口","cat":"专必","cr":"2.5","fc":185,"lc":1},{"id":"04-大二下/电磁场理论","name":"电磁场理论","cat":"专必","cr":"3.0","fc":152,"lc":2},{"id":"04-大二下/高频电子线路","name":"高频电子线路","cat":"专必","cr":"3.0","fc":113,"lc":1},{"id":"04-大二下/传感器技术","name":"传感器技术","cat":"专必","cr":"2.0","fc":55,"lc":0},{"id":"04-大二下/最优化方法","name":"最优化方法","cat":"专必","cr":"2.0","fc":89,"lc":0},{"id":"04-大二下/电波传播","name":"电波传播","cat":"专必","cr":"2.5","fc":0,"lc":0},{"id":"04-大二下/应用光学与精密机械","name":"应用光学与精密机械","cat":"专必","cr":"5.5","fc":3,"lc":0},{"id":"04-大二下/计算机系统","name":"计算机系统","cat":"专必","cr":"3.0","fc":138,"lc":0},{"id":"04-大二下/互联网基础","name":"互联网基础","cat":"专选","cr":"2.0","fc":5,"lc":1},{"id":"04-大二下/暑2-专业选修模块","name":"暑2-专业选修模块","cat":"专选","cr":"2.0","fc":3,"lc":0},{"id":"04-大二下/习概","name":"习概","cat":"公必","cr":"3.0","fc":4,"lc":0}]},{"id":"05-大三上","label":"大三上","short":"大三上","courses":[{"id":"05-大三上/数字信号处理-DSP","name":"数字信号处理-DSP","cat":"专必","cr":"3.0","fc":67,"lc":9},{"id":"05-大三上/通信原理","name":"通信原理","cat":"专必","cr":"3.0","fc":82,"lc":3},{"id":"05-大三上/通信原理实验","name":"通信原理实验","cat":"专必","cr":"1.0","fc":7,"lc":0},{"id":"05-大三上/单片机-微处理器","name":"单片机-微处理器","cat":"专必","cr":"2.5","fc":796,"lc":2},{"id":"05-大三上/信息论基础","name":"信息论基础","cat":"专必","cr":"2.5","fc":31,"lc":1},{"id":"05-大三上/自动控制原理","name":"自动控制原理","cat":"专必","cr":"2.5","fc":10,"lc":0},{"id":"05-大三上/原子物理与量子力学","name":"原子物理与量子力学","cat":"专必","cr":"3.5","fc":5,"lc":0},{"id":"05-大三上/信号与通信实验","name":"信号与通信实验","cat":"专必","cr":"1.0","fc":1,"lc":0},{"id":"05-大三上/微波技术与电动力学","name":"微波技术与电动力学","cat":"专必","cr":"3.5","fc":0,"lc":0},{"id":"05-大三上/波动光学","name":"波动光学","cat":"专必","cr":"2.0","fc":0,"lc":0},{"id":"05-大三上/机器学习与AI实践","name":"机器学习与AI实践","cat":"专必","cr":"3.0","fc":68,"lc":0},{"id":"05-大三上/集成电路设计","name":"集成电路设计","cat":"专选","cr":"4.0","fc":55,"lc":1},{"id":"05-大三上/光通信技术","name":"光通信技术","cat":"专选","cr":"2.5","fc":7,"lc":0},{"id":"05-大三上/光电系统综合设计与训练","name":"光电系统综合设计与训练","cat":"专选","cr":"2.0","fc":19,"lc":0},{"id":"05-大三上/科学计算方法","name":"科学计算方法","cat":"专选","cr":"3.0","fc":72,"lc":1},{"id":"05-大三上/电子系统综合设计","name":"电子系统综合设计","cat":"专选","cr":"2.0","fc":1,"lc":0},{"id":"05-大三上/测控电路与误差理论","name":"测控电路与误差理论","cat":"专选","cr":"2.0","fc":0,"lc":0}]},{"id":"06-大三下","label":"大三下（含暑3）","short":"大三下","courses":[{"id":"06-大三下/电信网原理及综合实践","name":"电信网原理及综合实践","cat":"专必","cr":"3.0","fc":23,"lc":1},{"id":"06-大三下/天线原理","name":"天线原理","cat":"专必","cr":"3.0","fc":0,"lc":0},{"id":"06-大三下/射频电路","name":"射频电路","cat":"专必","cr":"3.0","fc":0,"lc":0},{"id":"06-大三下/深度学习","name":"深度学习","cat":"专必","cr":"2.0","fc":31,"lc":0},{"id":"06-大三下/光电检测与实验","name":"光电检测与实验","cat":"专必","cr":"4.0","fc":0,"lc":0},{"id":"06-大三下/计算机网络","name":"计算机网络","cat":"专选","cr":"3.0","fc":1,"lc":0},{"id":"06-大三下/无线通信","name":"无线通信","cat":"专选","cr":"3.0","fc":0,"lc":0},{"id":"06-大三下/数字图像处理","name":"数字图像处理","cat":"专选","cr":"3.0","fc":0,"lc":0},{"id":"06-大三下/语音信号处理","name":"语音信号处理","cat":"专选","cr":"3.0","fc":0,"lc":0},{"id":"06-大三下/嵌入式系统设计","name":"嵌入式系统设计","cat":"专选","cr":"3.0","fc":0,"lc":0},{"id":"06-大三下/雷达原理与GNSS","name":"雷达原理与GNSS","cat":"专选","cr":"3.0","fc":0,"lc":0},{"id":"06-大三下/集成电路综合训练","name":"集成电路综合训练","cat":"专选","cr":"2.0","fc":0,"lc":0},{"id":"06-大三下/激光与光电子选修","name":"激光与光电子选修","cat":"专选","cr":"2.5","fc":0,"lc":0},{"id":"06-大三下/图像处理与机器视觉","name":"图像处理与机器视觉","cat":"专选","cr":"3.0","fc":0,"lc":0},{"id":"06-大三下/多核并行编程","name":"多核并行编程","cat":"专选","cr":"3.0","fc":56,"lc":0},{"id":"06-大三下/电子与通信专业实践","name":"电子与通信专业实践","cat":"专选","cr":"2.0","fc":0,"lc":0},{"id":"06-大三下/人工智能研究实践","name":"人工智能研究实践","cat":"专选","cr":"2.0","fc":0,"lc":0},{"id":"06-大三下/软件构造基础","name":"软件构造基础","cat":"专选","cr":"2.0","fc":0,"lc":0}]},{"id":"07-大四上","label":"大四上","short":"大四上","courses":[{"id":"07-大四上/企业实习","name":"企业实习","cat":"专必","cr":"1.0","fc":0,"lc":0},{"id":"07-大四上/科研能力训练实践","name":"科研能力训练实践","cat":"专选","cr":"2.0","fc":0,"lc":0},{"id":"07-大四上/电磁环境与仿真","name":"电磁环境与仿真","cat":"专选","cr":"3.0","fc":0,"lc":0},{"id":"07-大四上/智能系统设计实践","name":"智能系统设计实践","cat":"专选","cr":"2.0","fc":0,"lc":0},{"id":"07-大四上/跨学院选修课","name":"跨学院选修课","cat":"专选","cr":"6.0","fc":18,"lc":0}]},{"id":"08-大四下","label":"大四下","short":"大四下","courses":[{"id":"08-大四下/毕业论文（设计）","name":"毕业论文（设计）","cat":"专必","cr":"5.0","fc":0,"lc":0}]}]};
 
 // Global State
 let CATALOG = null;
@@ -1245,7 +1249,7 @@ let CONTRIBUTORS_LOADED = false;
 // ================= Initialization =================
 async function loadLocalContributors() {
   try {
-    const r = await fetch("./data/contributors.json?v=71");
+    const r = await fetch("./data/contributors.json?v=72");
     if (r.ok) {
       const data = await r.json();
       if (Array.isArray(data.contributors)) {
@@ -1536,9 +1540,9 @@ function mergeSemesterCourses(courses) {
 function ensureSemesterShard(semCode) {
   if (!semCode || FULL_CATALOG_READY || LOADED_SEMS.has(semCode)) return Promise.resolve(true);
   if (SEM_PROMISES.has(semCode)) return SEM_PROMISES.get(semCode);
-  const prom = fetchJsonRetry(`./data/sem/${encodeURIComponent(semCode)}.json?v=71`, 3).then((shard) => {
+  const prom = fetchJsonRetry(`./data/sem/${encodeURIComponent(semCode)}.json?v=72`, 3).then((shard) => {
     if (shard && Array.isArray(shard.courses)) {
-      if (shard.rev) CATALOG.rev = shard.rev;
+      if (shard.rev && !CATALOG.rev) CATALOG.rev = shard.rev;
       mergeSemesterCourses(shard.courses);
       LOADED_SEMS.add(semCode);
       if (state.mode === "course") {
@@ -1557,7 +1561,7 @@ let _fullCatalogPromise = null;
 function ensureFullCatalogLoaded() {
   if (FULL_CATALOG_READY) return Promise.resolve(true);
   if (_fullCatalogPromise) return _fullCatalogPromise;
-  _fullCatalogPromise = fetchJsonRetry("./data/catalog.json?v=71", 3).then((fullCat) => {
+  _fullCatalogPromise = fetchJsonRetry("./data/catalog.json?v=72", 3).then((fullCat) => {
     if (fullCat) {
       mergeFullCatalog(fullCat);
       CATALOG.semesters.forEach((s) => LOADED_SEMS.add(s.id.split("-")[0]));
@@ -1968,18 +1972,35 @@ function renderHome() {
     <section class="bento-card">
       <div class="section-heading">
         <h2>✨ 课程直达</h2>
-        <div class="chip-wrap">
-          <span class="cat-label cat-专必">专必</span>
-          <span class="cat-label cat-专选">专选</span>
-          <span class="cat-label cat-公必">公必</span>
-          <span class="cat-label cat-公选">公选</span>
+        <div class="chip-wrap" id="homeCatFilterWrap" role="group" aria-label="按课程性质筛选">
+          <button type="button" class="cat-label cat-专必 cat-filter-btn" data-home-cat="专必" title="点击仅高亮专必课程">专必</button>
+          <button type="button" class="cat-label cat-专选 cat-filter-btn" data-home-cat="专选" title="点击仅高亮专选课程">专选</button>
+          <button type="button" class="cat-label cat-公必 cat-filter-btn" data-home-cat="公必" title="点击仅高亮公必课程">公必</button>
+          <button type="button" class="cat-label cat-公选 cat-filter-btn" data-home-cat="公选" title="点击仅高亮公选课程">公选</button>
         </div>
       </div>
       <div class="sem-grid">${semCards}${compHomeCard}</div>
     </section>
   `;
 
-  stage.querySelectorAll(".mini-course-chip[data-cid]").forEach((btn) => {
+  let activeHomeCat = "";
+  const homeCatBtns = stage.querySelectorAll(".cat-filter-btn[data-home-cat]");
+  const homeCourseChips = stage.querySelectorAll(".mini-course-chip[data-cid]");
+  homeCatBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const cat = btn.dataset.homeCat;
+      activeHomeCat = activeHomeCat === cat ? "" : cat;
+      homeCatBtns.forEach((b) => {
+        b.classList.toggle("is-active", Boolean(activeHomeCat) && b.dataset.homeCat === activeHomeCat);
+        b.classList.toggle("is-dim", Boolean(activeHomeCat) && b.dataset.homeCat !== activeHomeCat);
+      });
+      homeCourseChips.forEach((chip) => {
+        chip.classList.toggle("is-dimmed", Boolean(activeHomeCat) && !chip.classList.contains(`cat-${activeHomeCat}`));
+      });
+    });
+  });
+
+  homeCourseChips.forEach((btn) => {
     btn.addEventListener("click", () => {
       navigateHash(`#/course/${encodeURIComponent(btn.dataset.cid)}`);
     });
@@ -3222,9 +3243,22 @@ function mountGiscus(term) {
   mount.appendChild(s);
 }
 
+let _srActiveIdx = -1;
+function updateSearchHighlight(dd) {
+  const items = [...dd.querySelectorAll(".sr-item")];
+  items.forEach((el, idx) => {
+    const active = idx === _srActiveIdx;
+    el.classList.toggle("is-active", active);
+    if (active) el.scrollIntoView({ block: "nearest" });
+  });
+}
+
 // ================= Global Search =================
 function handleGlobalSearch(q) {
   const dd = document.getElementById("searchDropdown");
+  const clearBtn = document.getElementById("searchClearBtn");
+  if (clearBtn) clearBtn.classList.toggle("hidden", !q);
+  _srActiveIdx = -1;
   const kw = q.trim().toLowerCase();
   if (!kw) {
     dd.classList.add("hidden");
@@ -3331,7 +3365,11 @@ function handleGlobalSearch(q) {
   dd.querySelectorAll(".sr-item").forEach((btn) => {
     btn.addEventListener("click", () => {
       dd.classList.add("hidden");
-      document.getElementById("globalSearch").value = "";
+      const inp = document.getElementById("globalSearch");
+      if (inp) inp.value = "";
+      const cb = document.getElementById("searchClearBtn");
+      if (cb) cb.classList.add("hidden");
+      _srActiveIdx = -1;
       if (btn.dataset.type === "course") {
         navigateHash(`#/course/${encodeURIComponent(btn.dataset.cid)}`);
       } else if (btn.dataset.type === "comp") {
@@ -3558,20 +3596,57 @@ function renderOfficeEmbed(item, body, altBtn) {
   }
 }
 
+function mountDocxStage(body, stageNode, hasMath, item, altBtn) {
+  body.innerHTML = "";
+  if (hasMath) {
+    const tip = document.createElement("div");
+    tip.className = "docx-math-banner";
+    tip.innerHTML = `<span>💡 检测到本文档含数学公式，若个别公式未显示可切换完整公式预览</span><button type="button" class="secondary-btn small-btn">切换 Office 预览</button>`;
+    const swBtn = tip.querySelector("button");
+    if (swBtn) swBtn.addEventListener("click", () => renderOfficeEmbed(item, body, altBtn));
+    body.appendChild(tip);
+  }
+  body.appendChild(stageNode);
+  body.scrollTop = 0;
+}
+
+async function detectDocxOmmlMath(buf) {
+  try {
+    if (!window.JSZip || !buf) return false;
+    const zip = await window.JSZip.loadAsync(buf.slice(0));
+    const docXml = zip.file("word/document.xml");
+    if (!docXml) return false;
+    const xml = await docXml.async("string");
+    return /<m:oMath\b|<w:object\b|Equation\./i.test(xml);
+  } catch {
+    return false;
+  }
+}
+
 async function loadDocxNative(item, body, altBtn, loadToken) {
   body.classList.remove("iframe-mode");
+  if (altBtn) {
+    altBtn.textContent = "Office 预览";
+    altBtn.classList.remove("hidden");
+    altBtn.onclick = () => renderOfficeEmbed(item, body, altBtn);
+  }
+
+  const isMobile = window.innerWidth <= 960;
+  const domCacheKey = `${item.p}|${isMobile ? "m" : "d"}`;
+  const domHit = _docxDomCache.get(domCacheKey);
+  if (domHit && domHit.stage) {
+    _docxDomCache.delete(domCacheKey);
+    _docxDomCache.set(domCacheKey, domHit);
+    mountDocxStage(body, domHit.stage.cloneNode(true), domHit.hasMath, item, altBtn);
+    return;
+  }
+
   body.innerHTML = `
     <div class="viewer-status">
       <h3>正在极速渲染 Word 文档…</h3>
       <p>本地引擎直出排版，无需等待第三方服务器</p>
       <div class="pdf-progress-wrap"><div class="pdf-progress-bar" id="docxProgressBar" style="width:24%;"></div></div>
     </div>`;
-
-  if (altBtn) {
-    altBtn.textContent = "Office 预览";
-    altBtn.classList.remove("hidden");
-    altBtn.onclick = () => renderOfficeEmbed(item, body, altBtn);
-  }
 
   try {
     const [docxLib, buf] = await Promise.all([
@@ -3592,17 +3667,19 @@ async function loadDocxNative(item, body, altBtn, loadToken) {
     const bar = document.getElementById("docxProgressBar");
     if (bar) bar.style.width = "92%";
 
-    const isMobile = window.innerWidth <= 960;
     const stage = document.createElement("div");
     stage.className = "docx-stage";
-    await docxLib.renderAsync(buf.slice(0), stage, null, {
-      className: "docx-page",
-      inWrapper: true,
-      ignoreWidth: isMobile,
-      ignoreHeight: isMobile,
-      breakPages: !isMobile,
-      useBase64URL: false,
-    });
+    const [, hasMath] = await Promise.all([
+      docxLib.renderAsync(buf.slice(0), stage, null, {
+        className: "docx-page",
+        inWrapper: true,
+        ignoreWidth: isMobile,
+        ignoreHeight: isMobile,
+        breakPages: !isMobile,
+        useBase64URL: false,
+      }),
+      detectDocxOmmlMath(buf),
+    ]);
     if (loadToken !== pdfState.renderToken) return;
     if (isMobile) {
       stage.querySelectorAll("section, article").forEach((el) => {
@@ -3625,12 +3702,15 @@ async function loadDocxNative(item, body, altBtn, loadToken) {
         }
       });
     }
-    body.innerHTML = "";
-    body.appendChild(stage);
-    body.scrollTop = 0;
+    _docxDomCache.set(domCacheKey, { stage: stage.cloneNode(true), hasMath });
+    while (_docxDomCache.size > DOCX_CACHE_MAX) {
+      const oldest = _docxDomCache.keys().next().value;
+      _docxDomCache.delete(oldest);
+    }
+    mountDocxStage(body, stage, hasMath, item, altBtn);
   } catch {
     if (loadToken !== pdfState.renderToken) return;
-    // Automatic seamless fallback to Cloudflare-Edge-backed Office Online Viewer
+    // Automatic seamless fallback to Office Online Viewer
     renderOfficeEmbed(item, body, altBtn);
   }
 }
@@ -3854,12 +3934,28 @@ async function loadPdfDocument(item) {
       <div class="pdf-progress-wrap"><div class="pdf-progress-bar" id="pdfProgressBar"></div></div>
     </div>`;
 
-  let pdfjsLib = window.pdfjsLib;
-  try {
-    pdfjsLib = await ensurePdfJs();
-  } catch {
-    pdfjsLib = null;
-  }
+  const isMobileView = window.innerWidth <= 960;
+  const cnFastPdf = usesCnEdgePrimary();
+  const singleShotLimit = cnFastPdf ? (isMobileView ? 10.0 : 22.0) : (isMobileView ? 1.5 : 3.0);
+  const useSingleShot = !item.s || item.s <= singleShotLimit;
+
+  // Launch PDF.js engine AND PDF binary download IN PARALLEL so zero ms are wasted waiting sequentially!
+  const bufProm = useSingleShot
+    ? fetchBufferSmart(
+        item,
+        (pct) => {
+          if (loadToken !== pdfState.renderToken) return;
+          const bar = document.getElementById("pdfProgressBar");
+          if (bar) bar.style.width = `${Math.min(92, Math.max(14, pct))}%`;
+        },
+        false
+      ).catch(() => null)
+    : Promise.resolve(null);
+
+  const [pdfjsLib, prefetchedBuf] = await Promise.all([
+    ensurePdfJs().catch(() => null),
+    bufProm,
+  ]);
   if (loadToken !== pdfState.renderToken) return;
 
   if (!pdfjsLib) {
@@ -3875,31 +3971,13 @@ async function loadPdfDocument(item) {
   let loadedDoc = null;
   const cmapOpts = getPdfCmapOpts();
 
-  // Hybrid Fast Path: on mobile only download tiny PDFs (<= 1.5 MB) whole; everything larger streams
-  // only EOF xref + Page 1 via pure 256 KB Range chunks so domestic 4G/5G never waits 15s for a 5 MB file!
-  const isMobileView = window.innerWidth <= 960;
-  const cnFastPdf = usesCnEdgePrimary();
-  const singleShotLimit = cnFastPdf ? (isMobileView ? 10.0 : 22.0) : (isMobileView ? 1.5 : 3.0);
-  const useSingleShot = !item.s || item.s <= singleShotLimit;
-  if (useSingleShot) {
+  if (useSingleShot && prefetchedBuf && prefetchedBuf.byteLength > 0) {
     try {
-      const buf = await fetchBufferSmart(
-        item,
-        (pct) => {
-          if (loadToken !== pdfState.renderToken) return;
-          const bar = document.getElementById("pdfProgressBar");
-          if (bar) bar.style.width = `${Math.min(92, Math.max(14, pct))}%`;
-        },
-        false
-      );
-      if (loadToken !== pdfState.renderToken) return;
-      if (buf && buf.byteLength > 0) {
-        const loadingTask = pdfjsLib.getDocument({
-          data: new Uint8Array(buf.slice(0)),
-          ...cmapOpts,
-        });
-        loadedDoc = await loadingTask.promise;
-      }
+      const loadingTask = pdfjsLib.getDocument({
+        data: new Uint8Array(prefetchedBuf.slice(0)),
+        ...cmapOpts,
+      });
+      loadedDoc = await loadingTask.promise;
     } catch {}
   }
 
@@ -3984,7 +4062,7 @@ async function loadPdfDocument(item) {
     document.getElementById("pdfPageInput").max = String(loadedDoc.numPages);
     document.getElementById("pdfPageInput").value = "1";
     updatePdfModeUI();
-    await renderPdfView(1);
+    await renderPdfView(1, firstPage);
   } else {
     body.innerHTML = `
       <div class="viewer-status">
@@ -3995,7 +4073,7 @@ async function loadPdfDocument(item) {
   }
 }
 
-async function renderPdfView(targetPage = pdfState.page) {
+async function renderPdfView(targetPage = pdfState.page, prefetchedFirstPage = null) {
   if (!pdfState.doc) return;
   resetPdfObservers();
   const token = ++pdfState.renderToken;
@@ -4038,7 +4116,7 @@ async function renderPdfView(targetPage = pdfState.page) {
     const firstSlot = pdfState.slots.get(clampedPage);
     if (firstSlot) {
       pdfState.inFlightPages.add(clampedPage);
-      await renderPageIntoSlot(doc, clampedPage, firstSlot, token, true);
+      await renderPageIntoSlot(doc, clampedPage, firstSlot, token, true, clampedPage === 1 ? prefetchedFirstPage : null);
       pdfState.inFlightPages.delete(clampedPage);
       if (token !== pdfState.renderToken || pdfState.doc !== doc) return;
     }
@@ -4076,7 +4154,7 @@ async function renderPdfView(targetPage = pdfState.page) {
     slot.innerHTML = `<div class="pdf-page-placeholder">正在加载第 ${clampedPage} 页…</div>`;
     body.appendChild(slot);
     body.scrollTop = 0;
-    await renderPageIntoSlot(doc, clampedPage, slot, token, false);
+    await renderPageIntoSlot(doc, clampedPage, slot, token, false, clampedPage === 1 ? prefetchedFirstPage : null);
   }
 
   if (pdfState.thumbsOpen) {
@@ -4145,7 +4223,7 @@ async function pumpPdfRenderQueue(doc, token) {
   }
 }
 
-async function renderPageIntoSlot(doc, pageNum, slot, token, showBadge) {
+async function renderPageIntoSlot(doc, pageNum, slot, token, showBadge, prefetchedPage = null) {
   if (!doc || token !== pdfState.renderToken || pdfState.doc !== doc) return;
 
   // Instant <10ms synchronous reopen hit from cached Page-1 bitmap!
@@ -4180,7 +4258,7 @@ async function renderPageIntoSlot(doc, pageNum, slot, token, showBadge) {
     return;
   }
 
-  const page = await doc.getPage(pageNum);
+  const page = prefetchedPage || (await doc.getPage(pageNum));
   if (token !== pdfState.renderToken || pdfState.doc !== doc) return;
   const maxDpr = window.innerWidth <= 960 ? 1.75 : 2;
   const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
@@ -4437,12 +4515,41 @@ function bindGlobalEvents() {
   document.getElementById("sidebarBackdrop").addEventListener("click", closeMobileSidebar);
 
   const searchInput = document.getElementById("globalSearch");
+  const searchClearBtn = document.getElementById("searchClearBtn");
+  if (searchClearBtn) {
+    searchClearBtn.addEventListener("click", () => {
+      searchInput.value = "";
+      searchClearBtn.classList.add("hidden");
+      document.getElementById("searchDropdown").classList.add("hidden");
+      _srActiveIdx = -1;
+      searchInput.focus();
+    });
+  }
   let _slashFocusAt = 0;
   searchInput.addEventListener("input", (e) => {
     if (Date.now() - _slashFocusAt < 120 && e.target.value.startsWith("/")) {
       e.target.value = e.target.value.slice(1);
     }
     handleGlobalSearch(e.target.value);
+  });
+  searchInput.addEventListener("keydown", (e) => {
+    const dd = document.getElementById("searchDropdown");
+    if (!dd || dd.classList.contains("hidden")) return;
+    const items = [...dd.querySelectorAll(".sr-item")];
+    if (!items.length) return;
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      _srActiveIdx = (_srActiveIdx + 1) % items.length;
+      updateSearchHighlight(dd);
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      _srActiveIdx = (_srActiveIdx - 1 + items.length) % items.length;
+      updateSearchHighlight(dd);
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      const target = items[_srActiveIdx >= 0 ? _srActiveIdx : 0];
+      if (target) target.click();
+    }
   });
   document.addEventListener("click", (e) => {
     if (!e.target.closest(".search-wrap")) {
@@ -4550,6 +4657,46 @@ function bindGlobalEvents() {
     pdfState.scale = Math.max(0.4, +(pdfState.scale - 0.2).toFixed(2));
     renderPdfView(pdfState.page);
   });
+  const zoomLabelBtn = document.getElementById("pdfZoomLabel");
+  if (zoomLabelBtn) {
+    zoomLabelBtn.addEventListener("click", () => {
+      if (!pdfState.doc || !pdfState.baseWidth) return;
+      const body = document.getElementById("viewerBody");
+      const pad = window.innerWidth <= 960 ? 32 : 56;
+      const availW = Math.max(260, Math.min(body.clientWidth || window.innerWidth, window.innerWidth) - pad);
+      const maxDefault = window.innerWidth <= 960 ? 1.4 : 1.35;
+      pdfState.scale = +Math.min(maxDefault, Math.max(0.45, availW / pdfState.baseWidth)).toFixed(2);
+      renderPdfView(pdfState.page);
+      showToast("已重置为适配页宽");
+    });
+  }
+  // Touch swipe left/right on mobile multi-page exam photo galleries!
+  let _swipeStartX = 0;
+  let _swipeStartY = 0;
+  const vbEl = document.getElementById("viewerBody");
+  if (vbEl) {
+    vbEl.addEventListener(
+      "touchstart",
+      (e) => {
+        if (galleryState.items.length <= 1 || !e.touches || e.touches.length !== 1) return;
+        _swipeStartX = e.touches[0].clientX;
+        _swipeStartY = e.touches[0].clientY;
+      },
+      { passive: true }
+    );
+    vbEl.addEventListener(
+      "touchend",
+      (e) => {
+        if (galleryState.items.length <= 1 || !e.changedTouches || !e.changedTouches.length) return;
+        const dx = e.changedTouches[0].clientX - _swipeStartX;
+        const dy = e.changedTouches[0].clientY - _swipeStartY;
+        if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+          renderGalleryImage(galleryState.index + (dx < 0 ? 1 : -1));
+        }
+      },
+      { passive: true }
+    );
+  }
   document.getElementById("pdfThumbBtn").addEventListener("click", () => {
     if (!pdfState.doc) return;
     pdfState.thumbsOpen = !pdfState.thumbsOpen;
