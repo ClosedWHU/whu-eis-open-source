@@ -998,7 +998,7 @@ function storeLocalFilesCache(url, arrayBuf, contentType) {
 }
 
 function isParallelBurstEligible(url, expectedBytes) {
-  if (!expectedBytes || expectedBytes < 4.5 * 1024 * 1024) return false;
+  if (!expectedBytes || expectedBytes < 3.5 * 1024 * 1024) return false;
   if (!url || url.includes("dl=1") || url.includes("probe=1")) return false;
   return /\/f\/[0-9a-f]{7,40}\//i.test(url) && (url.startsWith(CN_EDGE_ORIGIN + "/") || (IS_CN_EDGE_HOST && url.startsWith(window.location.origin + "/f/")));
 }
@@ -1012,8 +1012,8 @@ async function fetchParallelRangeBurst(url, onProgress, signal, onHeaders, expec
     return diskBuf;
   }
 
-  // 2. Fire Chunk 0 (3.0 MB, right inside EdgeOne's 5-7 MB/s burst window!)
-  const CHUNK0_END = 3145727; // 3 MiB
+  // 2. Fire Chunk 0 (2.0 MiB for 3.5-6MB files, 3.0 MiB for >6MB files — inside EdgeOne's 5-7 MB/s burst window!)
+  const CHUNK0_END = expectedBytes <= 6 * 1024 * 1024 ? 2097151 : 3145727;
   const resp0 = await fetch(url, {
     headers: { Range: `bytes=0-${CHUNK0_END}` },
     ...(signal ? { signal } : {}),
@@ -1548,7 +1548,7 @@ let CONTRIBUTORS_LOADED = false;
 // ================= Initialization =================
 async function loadLocalContributors() {
   try {
-    const r = await fetch("./data/contributors.json?v=76");
+    const r = await fetch("./data/contributors.json?v=77");
     if (r.ok) {
       const data = await r.json();
       if (Array.isArray(data.contributors)) {
@@ -1854,7 +1854,7 @@ function mergeSemesterCourses(courses) {
 function ensureSemesterShard(semCode) {
   if (!semCode || FULL_CATALOG_READY || LOADED_SEMS.has(semCode)) return Promise.resolve(true);
   if (SEM_PROMISES.has(semCode)) return SEM_PROMISES.get(semCode);
-  const prom = fetchJsonRetry(`./data/sem/${encodeURIComponent(semCode)}.json?v=76`, 3).then((shard) => {
+  const prom = fetchJsonRetry(`./data/sem/${encodeURIComponent(semCode)}.json?v=77`, 3).then((shard) => {
     if (shard && Array.isArray(shard.courses)) {
       if (shard.rev && !CATALOG.rev) CATALOG.rev = shard.rev;
       mergeSemesterCourses(shard.courses);
@@ -1875,7 +1875,7 @@ let _fullCatalogPromise = null;
 function ensureFullCatalogLoaded() {
   if (FULL_CATALOG_READY) return Promise.resolve(true);
   if (_fullCatalogPromise) return _fullCatalogPromise;
-  _fullCatalogPromise = fetchJsonRetry("./data/catalog.json?v=76", 3).then((fullCat) => {
+  _fullCatalogPromise = fetchJsonRetry("./data/catalog.json?v=77", 3).then((fullCat) => {
     if (fullCat) {
       mergeFullCatalog(fullCat);
       CATALOG.semesters.forEach((s) => LOADED_SEMS.add(s.id.split("-")[0]));

@@ -210,22 +210,47 @@ export async function onRequest(context) {
         if (rangeHeader && hit.status === 200 && hit.body) {
           const hdrLen = Number(hitHeaders.get("Content-Length") || "0");
           if (hdrLen > 0 && hdrLen <= 25 * 1024 * 1024 && parseSingleRange(rangeHeader, hdrLen)) {
-            const ab = await hit.arrayBuffer();
-            const totalLen = ab.byteLength;
-            const rng = parseSingleRange(rangeHeader, totalLen);
-            if (rng) {
-              const sliceLen = rng.end - rng.start + 1;
-              const sliceView = new Uint8Array(ab, rng.start, sliceLen);
-              hitHeaders.set("Accept-Ranges", "bytes");
-              hitHeaders.set("Content-Range", `bytes ${rng.start}-${rng.end}/${totalLen}`);
-              hitHeaders.set("Content-Length", String(sliceLen));
-              hitHeaders.set("X-EIS-Range", "ab-view");
-              return new Response(sliceView, {
-                status: 206,
-                headers: hitHeaders,
-              });
+            try {
+              if (hdrLen > 9 * 1024 * 1024 && typeof hit.blob === "function") {
+                const blob = await hit.blob();
+                const totalLen = blob.size;
+                const rng = parseSingleRange(rangeHeader, totalLen);
+                if (rng) {
+                  const sliceLen = rng.end - rng.start + 1;
+                  hitHeaders.set("Accept-Ranges", "bytes");
+                  hitHeaders.set("Content-Range", `bytes ${rng.start}-${rng.end}/${totalLen}`);
+                  hitHeaders.set("Content-Length", String(sliceLen));
+                  hitHeaders.set("X-EIS-Range", "blob-slice");
+                  return new Response(blob.slice(rng.start, rng.end + 1), {
+                    status: 206,
+                    headers: hitHeaders,
+                  });
+                }
+                return new Response(blob, { status: 200, headers: hitHeaders });
+              }
+              const ab = await hit.arrayBuffer();
+              const totalLen = ab.byteLength;
+              const rng = parseSingleRange(rangeHeader, totalLen);
+              if (rng) {
+                const sliceLen = rng.end - rng.start + 1;
+                const sliceView = new Uint8Array(ab, rng.start, sliceLen);
+                hitHeaders.set("Accept-Ranges", "bytes");
+                hitHeaders.set("Content-Range", `bytes ${rng.start}-${rng.end}/${totalLen}`);
+                hitHeaders.set("Content-Length", String(sliceLen));
+                hitHeaders.set("X-EIS-Range", "ab-view");
+                return new Response(sliceView, {
+                  status: 206,
+                  headers: hitHeaders,
+                });
+              }
+              return new Response(ab, { status: 200, headers: hitHeaders });
+            } catch {
+              const retryHit = await edgeCache.match(cacheKey).catch(() => null);
+              if (retryHit) {
+                hitHeaders.set("X-EIS-Range", "fallback-200");
+                return new Response(retryHit.body, { status: retryHit.status, headers: hitHeaders });
+              }
             }
-            return new Response(ab, { status: 200, headers: hitHeaders });
           }
         }
 
