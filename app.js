@@ -965,7 +965,186 @@ function cachePdfDoc(key, entry) {
   }
 }
 
+const SW_FILES_CACHE_NAME = "whu-eis-files-v47";
+
+async function readLocalFilesCache(url) {
+  try {
+    if (typeof caches === "undefined") return null;
+    const cache = await caches.open(SW_FILES_CACHE_NAME);
+    const hit = await cache.match(url);
+    if (hit && hit.ok && hit.status === 200) return await hit.arrayBuffer();
+  } catch {}
+  return null;
+}
+
+function storeLocalFilesCache(url, arrayBuf, contentType) {
+  try {
+    if (typeof caches === "undefined" || !arrayBuf || arrayBuf.byteLength > 25 * 1024 * 1024) return;
+    const copy = arrayBuf.slice(0);
+    caches.open(SW_FILES_CACHE_NAME).then((cache) => {
+      cache.put(
+        url,
+        new Response(copy, {
+          status: 200,
+          headers: {
+            "Content-Type": contentType || "application/octet-stream",
+            "Content-Length": String(copy.byteLength),
+            "Cache-Control": "public, max-age=31536000, immutable",
+          },
+        })
+      ).catch(() => {});
+    }).catch(() => {});
+  } catch {}
+}
+
+function isParallelBurstEligible(url, expectedBytes) {
+  if (!expectedBytes || expectedBytes < 4.5 * 1024 * 1024) return false;
+  if (!url || url.includes("dl=1") || url.includes("probe=1")) return false;
+  return /\/f\/[0-9a-f]{7,40}\//i.test(url) && (url.startsWith(CN_EDGE_ORIGIN + "/") || (IS_CN_EDGE_HOST && url.startsWith(window.location.origin + "/f/")));
+}
+
+async function fetchParallelRangeBurst(url, onProgress, signal, onHeaders, expectedBytes) {
+  // 1. Check SW local disk cache first (<20ms offline repeat open even for 15MB PDFs!)
+  const diskBuf = await readLocalFilesCache(url);
+  if (diskBuf && diskBuf.byteLength > 0) {
+    if (onHeaders) onHeaders();
+    if (onProgress) onProgress(100);
+    return diskBuf;
+  }
+
+  // 2. Fire Chunk 0 (3.0 MB, right inside EdgeOne's 5-7 MB/s burst window!)
+  const CHUNK0_END = 3145727; // 3 MiB
+  const resp0 = await fetch(url, {
+    headers: { Range: `bytes=0-${CHUNK0_END}` },
+    ...(signal ? { signal } : {}),
+  });
+  if (!resp0.ok && resp0.status !== 206) throw new Error(`HTTP ${resp0.status}`);
+  if (onHeaders) onHeaders();
+
+  const contentType = resp0.headers.get("content-type") || "application/pdf";
+
+  // 3a. Cold EdgeOne POP MISS -> returned full 200 OK (warming POP cache for all future visitors!)
+  if (resp0.status === 200) {
+    const total = Number(resp0.headers.get("content-length") || "0") || Number(expectedBytes || 0);
+    if (!onProgress || !resp0.body || !total) {
+      const buf = await resp0.arrayBuffer();
+      if (onProgress) onProgress(100);
+      storeLocalFilesCache(url, buf, contentType);
+      return buf;
+    }
+    const reader = resp0.body.getReader();
+    const chunks = [];
+    let loaded = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      loaded += value.byteLength;
+      onProgress(Math.min(96, Math.max(12, Math.round((loaded / total) * 100))));
+    }
+    const merged = new Uint8Array(loaded);
+    let off = 0;
+    for (const ch of chunks) {
+      merged.set(ch, off);
+      off += ch.byteLength;
+    }
+    onProgress(100);
+    storeLocalFilesCache(url, merged.buffer, contentType);
+    return merged.buffer;
+  }
+
+  // 3b. Warm EdgeOne POP HIT -> returned 206 Partial Content! Burst remaining chunks in parallel (up to 4 streams)!
+  const cr = resp0.headers.get("content-range") || "";
+  const crm = /^bytes\s+(\d+)-(\d+)\/(\d+)$/i.exec(cr.trim());
+  if (!crm) {
+    const buf = await resp0.arrayBuffer();
+    if (onProgress) onProgress(100);
+    return buf;
+  }
+  const c0Start = Number(crm[1]);
+  const c0End = Number(crm[2]);
+  const total = Number(crm[3]);
+  if (c0Start !== 0 || c0End >= total - 1) {
+    const buf = await resp0.arrayBuffer();
+    if (onProgress) onProgress(100);
+    if (buf.byteLength === total) storeLocalFilesCache(url, buf, contentType);
+    return buf;
+  }
+
+  const merged = new Uint8Array(total);
+  const remaining = total - (c0End + 1);
+  const extraParts = Math.min(3, Math.max(1, Math.ceil(remaining / (3.5 * 1024 * 1024))));
+  const partSize = Math.ceil(remaining / extraParts);
+  const extraRanges = [];
+  for (let i = 0; i < extraParts; i++) {
+    const s = c0End + 1 + i * partSize;
+    const e = i === extraParts - 1 ? total - 1 : Math.min(total - 1, s + partSize - 1);
+    if (s <= e) extraRanges.push({ start: s, end: e });
+  }
+
+  let loadedTotal = 0;
+  const bumpProgress = (delta) => {
+    loadedTotal += delta;
+    if (onProgress) onProgress(Math.min(96, Math.max(12, Math.round((loadedTotal / total) * 100))));
+  };
+
+  const pumpInto = async (resp, offset, expectedLen) => {
+    if (!resp.body) {
+      const ab = await resp.arrayBuffer();
+      if (ab.byteLength !== expectedLen) throw new Error("Chunk size mismatch");
+      merged.set(new Uint8Array(ab), offset);
+      bumpProgress(ab.byteLength);
+      return;
+    }
+    const reader = resp.body.getReader();
+    let pos = offset;
+    let readLen = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (readLen + value.byteLength > expectedLen) throw new Error("Chunk overflow");
+      merged.set(value, pos);
+      pos += value.byteLength;
+      readLen += value.byteLength;
+      bumpProgress(value.byteLength);
+    }
+    if (readLen !== expectedLen) throw new Error("Chunk truncated");
+  };
+
+  const subCtrls = extraRanges.map(() => new AbortController());
+  const abortSubs = () => subCtrls.forEach((c) => { try { c.abort(); } catch {} });
+  if (signal) signal.addEventListener("abort", abortSubs, { once: true });
+
+  try {
+    await Promise.all([
+      pumpInto(resp0, 0, c0End + 1),
+      ...extraRanges.map(async (r, idx) => {
+        const rr = await fetch(url, {
+          headers: { Range: `bytes=${r.start}-${r.end}` },
+          signal: subCtrls[idx].signal,
+        });
+        if (rr.status !== 206) throw new Error(`Expected 206, got ${rr.status}`);
+        await pumpInto(rr, r.start, r.end - r.start + 1);
+      }),
+    ]);
+  } catch (err) {
+    abortSubs();
+    throw err;
+  }
+
+  if (onProgress) onProgress(100);
+  storeLocalFilesCache(url, merged.buffer, contentType);
+  return merged.buffer;
+}
+
 async function fetchStreamWithProgress(url, onProgress, signal = null, onHeaders = null, expectedBytes = 0) {
+  if (isParallelBurstEligible(url, expectedBytes)) {
+    try {
+      return await fetchParallelRangeBurst(url, onProgress, signal, onHeaders, expectedBytes);
+    } catch (err) {
+      if (signal && signal.aborted) throw err;
+    }
+  }
   const resp = await fetch(url, signal ? { signal } : undefined);
   if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
   if (onHeaders) onHeaders();
@@ -1089,7 +1268,7 @@ function fetchBufferSmart(item, onProgress = null, preferEdgeFirst = false) {
         ]),
       ]
     : getPreviewCandidates(item);
-  const expectedBytes = (item && item.len) || 0;
+  const expectedBytes = (item && item.len) || (item && item.s ? Math.round(item.s * 1048576) : 0);
   const cnPrimary = usesCnEdgePrimary() || (cands[0] && cands[0].startsWith(CN_EDGE_ORIGIN + "/"));
   const hedgeMs = cnPrimary
     ? (!item.s || item.s <= 2.0 ? 1500 : 2500)
@@ -1369,7 +1548,7 @@ let CONTRIBUTORS_LOADED = false;
 // ================= Initialization =================
 async function loadLocalContributors() {
   try {
-    const r = await fetch("./data/contributors.json?v=75");
+    const r = await fetch("./data/contributors.json?v=76");
     if (r.ok) {
       const data = await r.json();
       if (Array.isArray(data.contributors)) {
@@ -1675,7 +1854,7 @@ function mergeSemesterCourses(courses) {
 function ensureSemesterShard(semCode) {
   if (!semCode || FULL_CATALOG_READY || LOADED_SEMS.has(semCode)) return Promise.resolve(true);
   if (SEM_PROMISES.has(semCode)) return SEM_PROMISES.get(semCode);
-  const prom = fetchJsonRetry(`./data/sem/${encodeURIComponent(semCode)}.json?v=75`, 3).then((shard) => {
+  const prom = fetchJsonRetry(`./data/sem/${encodeURIComponent(semCode)}.json?v=76`, 3).then((shard) => {
     if (shard && Array.isArray(shard.courses)) {
       if (shard.rev && !CATALOG.rev) CATALOG.rev = shard.rev;
       mergeSemesterCourses(shard.courses);
@@ -1696,7 +1875,7 @@ let _fullCatalogPromise = null;
 function ensureFullCatalogLoaded() {
   if (FULL_CATALOG_READY) return Promise.resolve(true);
   if (_fullCatalogPromise) return _fullCatalogPromise;
-  _fullCatalogPromise = fetchJsonRetry("./data/catalog.json?v=75", 3).then((fullCat) => {
+  _fullCatalogPromise = fetchJsonRetry("./data/catalog.json?v=76", 3).then((fullCat) => {
     if (fullCat) {
       mergeFullCatalog(fullCat);
       CATALOG.semesters.forEach((s) => LOADED_SEMS.add(s.id.split("-")[0]));
@@ -1744,15 +1923,17 @@ async function init() {
     }
   });
 
-  // Step 3: Warm PDF.js + (on China EdgeOne) tiny Brotli docx-preview assets into SW cache right after paint!
+  // Step 3: Warm PDF.js + Worker + tiny Brotli docx-preview assets into SW cache right after paint!
   const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 500));
   idle(() => {
     raceCdnNodes();
     ensurePdfJs().catch(() => {});
     if (IS_CN_EDGE_HOST) {
-      ["./vendor/docx/jszip.min.js?v=26", "./vendor/docx/docx-preview.min.js?v=26"].forEach((u) =>
-        fetch(u, { priority: "low" }).catch(() => {})
-      );
+      [
+        "./vendor/pdfjs/pdf.worker.min.js?v=9",
+        "./vendor/docx/jszip.min.js?v=26",
+        "./vendor/docx/docx-preview.min.js?v=26",
+      ].forEach((u) => fetch(u, { priority: "low" }).catch(() => {}));
     }
     refreshLiveContributorsInBackground();
   });
@@ -4190,7 +4371,7 @@ async function loadPdfDocument(item) {
   if (useSingleShot && prefetchedBuf && prefetchedBuf.byteLength > 0) {
     try {
       // Zero-copy transfer to PDF.js Worker for >12MB files not stored in RAM _fileBufCache!
-      const isSharedBuf = Boolean(item.p && (_fileBufCache.has(item.p) || _fileBufInflight.has(item.p)));
+      const isSharedBuf = Boolean(item.p && _fileBufCache.has(item.p));
       const payloadData = new Uint8Array(isSharedBuf ? prefetchedBuf.slice(0) : prefetchedBuf);
       const loadingTask = pdfjsLib.getDocument({
         data: payloadData,

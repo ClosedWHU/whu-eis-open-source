@@ -55,8 +55,71 @@ function corsHeaders() {
     "Access-Control-Allow-Methods": "GET, HEAD, OPTIONS",
     "Access-Control-Allow-Headers": "Range, Content-Type",
     "Access-Control-Expose-Headers":
-      "Content-Length, Content-Range, Accept-Ranges, Content-Disposition, Content-Type, X-EIS-Origin, X-EIS-Cache, X-EIS-Runtime",
+      "Content-Length, Content-Range, Accept-Ranges, Content-Disposition, Content-Type, X-EIS-Origin, X-EIS-Cache, X-EIS-Runtime, X-EIS-Range",
   };
+}
+
+function parseSingleRange(rangeHeader, total) {
+  if (!rangeHeader || !total || total <= 0) return null;
+  const m = /^bytes=(\d*)-(\d*)$/i.exec(rangeHeader.trim());
+  if (!m) return null;
+  let start;
+  let end;
+  if (m[1] === "" && m[2] === "") return null;
+  if (m[1] === "") {
+    const suffix = Number(m[2]);
+    if (!Number.isFinite(suffix) || suffix <= 0) return null;
+    start = Math.max(0, total - suffix);
+    end = total - 1;
+  } else {
+    start = Number(m[1]);
+    end = m[2] === "" ? total - 1 : Math.min(total - 1, Number(m[2]));
+  }
+  if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || start > end || start >= total) {
+    return null;
+  }
+  return { start, end };
+}
+
+function sliceRangeStream(readable, start, end) {
+  let reader = null;
+  let pos = 0;
+  return new ReadableStream({
+    start() {
+      reader = readable.getReader();
+    },
+    async pull(controller) {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) {
+          controller.close();
+          return;
+        }
+        if (!value || !value.byteLength) continue;
+        const len = value.byteLength;
+        const chunkStart = pos;
+        const chunkEnd = pos + len - 1;
+        pos += len;
+
+        if (chunkEnd < start) continue;
+
+        const sliceFrom = Math.max(0, start - chunkStart);
+        const sliceTo = Math.min(len, end - chunkStart + 1);
+        if (sliceTo > sliceFrom) {
+          controller.enqueue(sliceFrom === 0 && sliceTo === len ? value : value.subarray(sliceFrom, sliceTo));
+        }
+        if (pos > end) {
+          try { await reader.cancel(); } catch {}
+          controller.close();
+          return;
+        }
+        return;
+      }
+    },
+    cancel() {
+      if (reader) reader.cancel().catch(() => {});
+    },
+  });
 }
 
 function getExt(name) {
@@ -153,13 +216,19 @@ export async function onRequest(context) {
   const isCloudflare = !isChinaEdge;
 
   // 1. Edge POP Cache (Cloudflare `caches.default` OR Tencent EdgeOne Independent Cache via `eo.cacheKey`)
+  // Supports GET + HEAD cache hits AND true HTTP 206 Partial Content byte-range slicing on EdgeOne POP HIT!
+  const canCheckEdgeCache =
+    isPinnedSha &&
+    (request.method === "GET" || request.method === "HEAD") &&
+    (!rangeHeader || isChinaEdge) &&
+    !url.searchParams.has("probe");
   const canUseEdgeCache =
     isPinnedSha && request.method === "GET" && (!rangeHeader || isChinaEdge) && !url.searchParams.has("probe");
   const edgeCache = typeof caches !== "undefined" && caches ? caches.default : null;
   const cacheKeyUrlStr = `${url.origin}/f/${ref}/${cleanEncodedPath}${renderHtml ? "?render=1" : ""}`;
   let cacheKey = null;
 
-  if (canUseEdgeCache && edgeCache) {
+  if (canCheckEdgeCache && edgeCache) {
     try {
       cacheKey = isChinaEdge
         ? new Request(cacheKeyUrlStr, {
@@ -172,6 +241,29 @@ export async function onRequest(context) {
         const hitHeaders = new Headers(hit.headers);
         hitHeaders.set("X-EIS-Cache", "HIT");
         hitHeaders.set("X-EIS-Runtime", isChinaEdge ? "eo-cn" : "cf-global");
+
+        if (request.method === "HEAD") {
+          try { hit.body && hit.body.cancel && hit.body.cancel(); } catch {}
+          if (hitHeaders.get("Content-Length")) hitHeaders.set("Accept-Ranges", "bytes");
+          return new Response(null, { status: hit.status, headers: hitHeaders });
+        }
+
+        if (rangeHeader && hit.status === 200 && hit.body) {
+          const totalLen = Number(hitHeaders.get("Content-Length") || "0");
+          const rng = parseSingleRange(rangeHeader, totalLen);
+          if (rng) {
+            const sliceLen = rng.end - rng.start + 1;
+            hitHeaders.set("Accept-Ranges", "bytes");
+            hitHeaders.set("Content-Range", `bytes ${rng.start}-${rng.end}/${totalLen}`);
+            hitHeaders.set("Content-Length", String(sliceLen));
+            hitHeaders.set("X-EIS-Range", "sliced");
+            return new Response(sliceRangeStream(hit.body, rng.start, rng.end), {
+              status: 206,
+              headers: hitHeaders,
+            });
+          }
+        }
+
         return new Response(hit.body, { status: hit.status, headers: hitHeaders });
       }
     } catch {
