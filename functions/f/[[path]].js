@@ -81,47 +81,6 @@ function parseSingleRange(rangeHeader, total) {
   return { start, end };
 }
 
-function sliceRangeStream(readable, start, end) {
-  let reader = null;
-  let pos = 0;
-  return new ReadableStream({
-    start() {
-      reader = readable.getReader();
-    },
-    async pull(controller) {
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) {
-          controller.close();
-          return;
-        }
-        if (!value || !value.byteLength) continue;
-        const len = value.byteLength;
-        const chunkStart = pos;
-        const chunkEnd = pos + len - 1;
-        pos += len;
-
-        if (chunkEnd < start) continue;
-
-        const sliceFrom = Math.max(0, start - chunkStart);
-        const sliceTo = Math.min(len, end - chunkStart + 1);
-        if (sliceTo > sliceFrom) {
-          controller.enqueue(sliceFrom === 0 && sliceTo === len ? value : value.subarray(sliceFrom, sliceTo));
-        }
-        if (pos > end) {
-          try { await reader.cancel(); } catch {}
-          controller.close();
-          return;
-        }
-        return;
-      }
-    },
-    cancel() {
-      if (reader) reader.cancel().catch(() => {});
-    },
-  });
-}
-
 function getExt(name) {
   const idx = name.lastIndexOf(".");
   return idx >= 0 ? name.slice(idx).toLowerCase() : "";
@@ -249,18 +208,24 @@ export async function onRequest(context) {
         }
 
         if (rangeHeader && hit.status === 200 && hit.body) {
-          const totalLen = Number(hitHeaders.get("Content-Length") || "0");
-          const rng = parseSingleRange(rangeHeader, totalLen);
-          if (rng) {
-            const sliceLen = rng.end - rng.start + 1;
-            hitHeaders.set("Accept-Ranges", "bytes");
-            hitHeaders.set("Content-Range", `bytes ${rng.start}-${rng.end}/${totalLen}`);
-            hitHeaders.set("Content-Length", String(sliceLen));
-            hitHeaders.set("X-EIS-Range", "sliced");
-            return new Response(sliceRangeStream(hit.body, rng.start, rng.end), {
-              status: 206,
-              headers: hitHeaders,
-            });
+          const hdrLen = Number(hitHeaders.get("Content-Length") || "0");
+          if (hdrLen > 0 && hdrLen <= 25 * 1024 * 1024 && parseSingleRange(rangeHeader, hdrLen)) {
+            const ab = await hit.arrayBuffer();
+            const totalLen = ab.byteLength;
+            const rng = parseSingleRange(rangeHeader, totalLen);
+            if (rng) {
+              const sliceLen = rng.end - rng.start + 1;
+              const sliceView = new Uint8Array(ab, rng.start, sliceLen);
+              hitHeaders.set("Accept-Ranges", "bytes");
+              hitHeaders.set("Content-Range", `bytes ${rng.start}-${rng.end}/${totalLen}`);
+              hitHeaders.set("Content-Length", String(sliceLen));
+              hitHeaders.set("X-EIS-Range", "ab-view");
+              return new Response(sliceView, {
+                status: 206,
+                headers: hitHeaders,
+              });
+            }
+            return new Response(ab, { status: 200, headers: hitHeaders });
           }
         }
 
