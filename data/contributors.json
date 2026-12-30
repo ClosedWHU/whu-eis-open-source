@@ -1808,7 +1808,7 @@
       "id": "PoissonSpot",
       "name": "PoissonSpot",
       "grade": "2014级",
-      "avatar": "./assets/avatars/PoissonSpot.png",
+      "avatar": "./assets/avatars/PoissonSpot.png?v=74",
       "github": "https://github.com/PoissonSpot",
       "summary": "2014 级学长，分享 2014 级全院大一至大三 20 门核心课程学习心得合集及《数字图像处理（颜佳老师课头）》课程心得。",
       "notes": [

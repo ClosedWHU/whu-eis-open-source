@@ -1249,7 +1249,7 @@ let CONTRIBUTORS_LOADED = false;
 // ================= Initialization =================
 async function loadLocalContributors() {
   try {
-    const r = await fetch("./data/contributors.json?v=73");
+    const r = await fetch("./data/contributors.json?v=74");
     if (r.ok) {
       const data = await r.json();
       if (Array.isArray(data.contributors)) {
@@ -1263,8 +1263,14 @@ async function loadLocalContributors() {
 
 function mergeContributorLists(localList, liveList) {
   const localById = new Map();
+  const localFilePaths = new Set();
   (localList || []).forEach((c) => {
     if (c && c.id) localById.set(c.id.toLowerCase(), c);
+    (c && c.notes ? c.notes : []).forEach((nb) => {
+      (nb && nb.files ? nb.files : []).forEach((f) => {
+        if (f && f.p) localFilePaths.add(f.p);
+      });
+    });
   });
   const merged = [];
   const seen = new Set();
@@ -1273,12 +1279,21 @@ function mergeContributorLists(localList, liveList) {
     const key = live.id.toLowerCase();
     seen.add(key);
     const loc = localById.get(key);
+    // Only tag files NOT already bundled in local data as `_fromLive`, so bundled contributor PDFs keep pinned immutable SHA cache hits!
+    const cleanNotes = (live.notes || []).map((nb) => ({
+      ...nb,
+      files: (nb.files || []).map((f) =>
+        f && f.p && localFilePaths.has(f.p) ? { ...f, _fromLive: false } : { ...f, _fromLive: true }
+      ),
+    }));
     if (!loc) {
-      merged.push(live);
+      merged.push({ ...live, notes: cleanNotes });
       return;
     }
     const useLocalAvatar =
-      loc.avatar && loc.avatar.startsWith("./assets/avatars/") && (!live.avatar || /^https?:\/\//i.test(live.avatar));
+      loc.avatar &&
+      loc.avatar.startsWith("./assets/avatars/") &&
+      (!live.avatar || /^https?:\/\//i.test(live.avatar) || loc.avatar.includes("?v="));
     merged.push({
       ...loc,
       ...live,
@@ -1287,7 +1302,7 @@ function mergeContributorLists(localList, liveList) {
       homepageLabel: live.homepageLabel || loc.homepageLabel,
       extraBadges: Array.isArray(live.extraBadges) && live.extraBadges.length ? live.extraBadges : loc.extraBadges,
       extraLinks: Array.isArray(live.extraLinks) && live.extraLinks.length ? live.extraLinks : loc.extraLinks,
-      notes: Array.isArray(live.notes) && live.notes.length >= (loc.notes || []).length ? live.notes : loc.notes,
+      notes: cleanNotes.length >= (loc.notes || []).length ? cleanNotes : loc.notes,
     });
   });
   (localList || []).forEach((loc) => {
@@ -1540,7 +1555,7 @@ function mergeSemesterCourses(courses) {
 function ensureSemesterShard(semCode) {
   if (!semCode || FULL_CATALOG_READY || LOADED_SEMS.has(semCode)) return Promise.resolve(true);
   if (SEM_PROMISES.has(semCode)) return SEM_PROMISES.get(semCode);
-  const prom = fetchJsonRetry(`./data/sem/${encodeURIComponent(semCode)}.json?v=73`, 3).then((shard) => {
+  const prom = fetchJsonRetry(`./data/sem/${encodeURIComponent(semCode)}.json?v=74`, 3).then((shard) => {
     if (shard && Array.isArray(shard.courses)) {
       if (shard.rev && !CATALOG.rev) CATALOG.rev = shard.rev;
       mergeSemesterCourses(shard.courses);
@@ -1561,7 +1576,7 @@ let _fullCatalogPromise = null;
 function ensureFullCatalogLoaded() {
   if (FULL_CATALOG_READY) return Promise.resolve(true);
   if (_fullCatalogPromise) return _fullCatalogPromise;
-  _fullCatalogPromise = fetchJsonRetry("./data/catalog.json?v=73", 3).then((fullCat) => {
+  _fullCatalogPromise = fetchJsonRetry("./data/catalog.json?v=74", 3).then((fullCat) => {
     if (fullCat) {
       mergeFullCatalog(fullCat);
       CATALOG.semesters.forEach((s) => LOADED_SEMS.add(s.id.split("-")[0]));
