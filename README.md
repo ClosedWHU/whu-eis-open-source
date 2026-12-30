@@ -405,11 +405,6 @@ gh release download v1.0-large-files -R wensikai439/whu-eis-open-source
 - **一键 AI 贡献**：打开主站 [**成为贡献者**](https://whu-eis-open-source.tsinbei.cn/#/contribute) 页面，点击「发给你的 AI」复制规范指令，即可让你的 AI 自动按目录和真题年份整理并提交 PR；也可阅读 [CONTRIBUTING.md](./CONTRIBUTING.md) 手动提交。
 - **交流与资料群**：开源共创 QQ 群 `1075072637` · 往年资料 QQ 群 `730283593`。
 
-<details>
-<summary><b>展开扫码加入 WHU · EIS 资料交流群</b></summary>
-
-<br />
-
 <div align="center">
 <table>
   <tr>
@@ -424,8 +419,6 @@ gh release download v1.0-large-files -R wensikai439/whu-eis-open-source
   </tr>
 </table>
 </div>
-
-</details>
 
 - **使用说明**：本仓库仅限学习交流，禁止商业用途。**如有部分资料的作者可以联系到，我们将及时补充署名**；如涉及版权或隐私问题，请随时联系维护者移除。
 
