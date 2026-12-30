@@ -187,8 +187,13 @@ export async function onRequest(context) {
   if (isChinaEdge) {
     // ================= TENCENT EDGEONE CHINA MAINLAND FAST PATH =================
     // Same-cloud Tencent EdgeOne China POP -> Tencent Cloud CNB China Mainland (~40-150ms, zero GFW!)
-    const cnHeaders = { "User-Agent": "WHU-EIS-EdgeOne-China/2.0" };
-    const cnOpts = { method: request.method, headers: cnHeaders, redirect: "follow" };
+    const cnHeaders = { "User-Agent": "WHU-EIS-EdgeOne-China/2.1" };
+    const cnOpts = {
+      method: request.method,
+      headers: cnHeaders,
+      redirect: "follow",
+      eo: { timeoutSetting: { connectTimeout: 4000, readTimeout: 12000 } },
+    };
 
     upstreamRes = await tryFetchTimed(
       `https://cnb.cool/${CNB_OWNER}/${REPO}/-/git/raw/${ref}/${cleanEncodedPath}`,
@@ -387,7 +392,7 @@ export async function onRequest(context) {
   });
 
   const clBytes = Number(outHeaders.get("Content-Length") || "0");
-  const withinCacheCap = !clBytes || clBytes <= 20 * 1024 * 1024;
+  const withinCacheCap = !clBytes || clBytes <= 25 * 1024 * 1024;
   if (
     canUseEdgeCache &&
     !fellBackToMain &&

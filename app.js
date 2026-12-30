@@ -1131,32 +1131,152 @@ function fetchBufferSmart(item, onProgress = null, preferEdgeFirst = false) {
   return prom;
 }
 
-function prefetchPreview(item) {
-  if (!item || !item.p || item.r || _prefetchedPaths.has(item.p)) return;
-  _prefetchedPaths.add(item.p);
+let _bgPdfDecodeInFlight = false;
+const _bgPdfDecodedSet = new Set();
+const _bgPdfDecodePromises = new Map();
+let _bgDocxDecodeInFlight = false;
+const _bgDocxDecodedSet = new Set();
+const _bgDocxDecodePromises = new Map();
+
+function prewarmPdfDoc(item) {
+  if (!item || !item.p || item.r || item.k !== "pdf") return;
+  if (_pdfDocCache.has(item.p) || _bgPdfDecodedSet.has(item.p) || _bgPdfDecodeInFlight) return;
+  const isMob = window.innerWidth <= 960;
+  const maxDecodeMb = usesCnEdgePrimary() ? (isMob ? 3.0 : 6.0) : (isMob ? 1.5 : 3.0);
+  if (item.s && item.s > maxDecodeMb) return;
+  const vm = document.getElementById("viewerModal");
+  if (vm && !vm.classList.contains("hidden")) return;
+
+  _bgPdfDecodeInFlight = true;
+  _bgPdfDecodedSet.add(item.p);
+  const prom = Promise.all([ensurePdfJs().catch(() => null), fetchBufferSmart(item, null, false).catch(() => null)])
+    .then(async ([pdfjsLib, buf]) => {
+      const m = document.getElementById("viewerModal");
+      const userOpeningThis = pdfState.currentItem && pdfState.currentItem.p === item.p;
+      if (!pdfjsLib || !buf || !buf.byteLength) return;
+      if (m && !m.classList.contains("hidden") && !userOpeningThis) return;
+      if (_pdfDocCache.has(item.p)) return;
+      const task = pdfjsLib.getDocument({
+        data: new Uint8Array(buf.slice(0)),
+        ...getPdfCmapOpts(),
+      });
+      const doc = await task.promise;
+      if (_pdfDocCache.has(item.p)) {
+        try { doc.destroy(); } catch {}
+        return;
+      }
+      const firstPage = await doc.getPage(1);
+      const baseVp = firstPage.getViewport({ scale: 1.0 });
+      cachePdfDoc(item.p, { doc, baseWidth: baseVp.width, baseHeight: baseVp.height, firstPage });
+    })
+    .catch(() => {})
+    .finally(() => {
+      _bgPdfDecodeInFlight = false;
+      _bgPdfDecodePromises.delete(item.p);
+    });
+  _bgPdfDecodePromises.set(item.p, prom);
+}
+
+function prewarmDocxDoc(item) {
+  if (!item || !item.p || item.r || item.k !== "doc") return;
+  if (!(item.n || "").toLowerCase().endsWith(".docx")) return;
+  if (item.s && item.s > 3.0) return;
+  const isMobile = window.innerWidth <= 960;
+  const domCacheKey = `${item.p}|${isMobile ? "m" : "d"}`;
+  if (_docxDomCache.has(domCacheKey) || _bgDocxDecodedSet.has(domCacheKey) || _bgDocxDecodeInFlight) return;
+  const vm = document.getElementById("viewerModal");
+  if (vm && !vm.classList.contains("hidden")) return;
+
+  _bgDocxDecodeInFlight = true;
+  _bgDocxDecodedSet.add(domCacheKey);
+  const prom = Promise.all([ensureDocxPreview().catch(() => null), fetchBufferSmart(item, null, true).catch(() => null)])
+    .then(async ([docxLib, buf]) => {
+      const m = document.getElementById("viewerModal");
+      const userOpeningThis = pdfState.currentItem && pdfState.currentItem.p === item.p;
+      if (!docxLib || !buf || !buf.byteLength) return;
+      if (m && !m.classList.contains("hidden") && !userOpeningThis) return;
+      if (_docxDomCache.has(domCacheKey)) return;
+      const stage = document.createElement("div");
+      stage.className = "docx-stage";
+      const [, hasMath] = await Promise.all([
+        docxLib.renderAsync(buf.slice(0), stage, null, {
+          className: "docx-page",
+          inWrapper: true,
+          ignoreWidth: isMobile,
+          ignoreHeight: isMobile,
+          breakPages: !isMobile,
+          useBase64URL: false,
+        }),
+        detectDocxOmmlMath(buf),
+      ]);
+      if (isMobile) {
+        stage.querySelectorAll("section, article").forEach((el) => {
+          el.style.width = "100%";
+          el.style.maxWidth = "100%";
+          el.style.minWidth = "0";
+          el.style.padding = "12px 10px";
+          el.style.margin = "0 0 10px 0";
+          el.style.boxSizing = "border-box";
+        });
+        stage.querySelectorAll("img").forEach((img) => {
+          img.style.maxWidth = "100%";
+          img.style.width = "100%";
+          img.style.height = "auto";
+          let p = img.parentElement;
+          for (let depth = 0; p && depth < 3 && p !== stage; depth++, p = p.parentElement) {
+            if (p.style && p.style.width) p.style.width = "auto";
+            if (p.style && p.style.height) p.style.height = "auto";
+            if (p.style) p.style.maxWidth = "100%";
+          }
+        });
+      }
+      _docxDomCache.set(domCacheKey, { stage: stage.cloneNode(true), hasMath });
+      while (_docxDomCache.size > DOCX_CACHE_MAX) {
+        const oldest = _docxDomCache.keys().next().value;
+        _docxDomCache.delete(oldest);
+      }
+    })
+    .catch(() => {})
+    .finally(() => {
+      _bgDocxDecodeInFlight = false;
+      _bgDocxDecodePromises.delete(domCacheKey);
+    });
+  _bgDocxDecodePromises.set(domCacheKey, prom);
+}
+
+function prefetchPreview(item, eagerDecode = false) {
+  if (!item || !item.p || item.r) return;
   const lower = (item.n || "").toLowerCase();
-  if (isHtmlItem(item)) {
-    fetchBufferSmart(item, null, true).catch(() => {});
-  } else if (item.k === "pdf") {
-    ensurePdfJs().catch(() => {});
-    const isMob = window.innerWidth <= 960;
-    const cnFast = usesCnEdgePrimary();
-    const singleLim = cnFast ? (isMob ? 4.0 : 8.0) : (isMob ? 1.5 : 3.0);
-    if (!item.s || item.s <= singleLim) {
+  const already = _prefetchedPaths.has(item.p);
+  if (!already) {
+    _prefetchedPaths.add(item.p);
+    if (isHtmlItem(item)) {
+      fetchBufferSmart(item, null, true).catch(() => {});
+    } else if (item.k === "pdf") {
+      ensurePdfJs().catch(() => {});
+      const isMob = window.innerWidth <= 960;
+      const cnFast = usesCnEdgePrimary();
+      const singleLim = cnFast ? (isMob ? 4.0 : 8.0) : (isMob ? 1.5 : 3.0);
+      if (!item.s || item.s <= singleLim) {
+        fetchBufferSmart(item, null, false).catch(() => {});
+      } else if (!cnFast) {
+        fetch(getFastEdgeUrl(item), { headers: { Range: "bytes=0-524287" }, priority: "low" }).catch(() => {});
+      }
+    } else if (item.k === "doc" && lower.endsWith(".docx")) {
+      ensureDocxPreview().catch(() => {});
+      fetchBufferSmart(item, null, true).catch(() => {});
+    } else if (item.k === "ppt" || item.k === "doc" || item.k === "xls") {
+      preconnectOfficeOnce();
+    } else if (item.k === "img") {
+      const img = new Image();
+      img.src = getFastEdgeUrl(item);
+    } else if (item.k === "code" && (!item.s || item.s <= 1.5)) {
       fetchBufferSmart(item, null, false).catch(() => {});
-    } else if (!cnFast) {
-      fetch(getFastEdgeUrl(item), { headers: { Range: "bytes=0-524287" }, priority: "low" }).catch(() => {});
     }
-  } else if (item.k === "doc" && lower.endsWith(".docx")) {
-    ensureDocxPreview().catch(() => {});
-    fetchBufferSmart(item, null, true).catch(() => {});
-  } else if (item.k === "ppt" || item.k === "doc" || item.k === "xls") {
-    preconnectOfficeOnce();
-  } else if (item.k === "img") {
-    const img = new Image();
-    img.src = getFastEdgeUrl(item);
-  } else if (item.k === "code" && (!item.s || item.s <= 1.5)) {
-    fetchBufferSmart(item, null, false).catch(() => {});
+  }
+  if (eagerDecode) {
+    if (item.k === "pdf") prewarmPdfDoc(item);
+    else if (item.k === "doc" && lower.endsWith(".docx")) prewarmDocxDoc(item);
   }
 }
 
@@ -1249,7 +1369,7 @@ let CONTRIBUTORS_LOADED = false;
 // ================= Initialization =================
 async function loadLocalContributors() {
   try {
-    const r = await fetch("./data/contributors.json?v=74");
+    const r = await fetch("./data/contributors.json?v=75");
     if (r.ok) {
       const data = await r.json();
       if (Array.isArray(data.contributors)) {
@@ -1555,7 +1675,7 @@ function mergeSemesterCourses(courses) {
 function ensureSemesterShard(semCode) {
   if (!semCode || FULL_CATALOG_READY || LOADED_SEMS.has(semCode)) return Promise.resolve(true);
   if (SEM_PROMISES.has(semCode)) return SEM_PROMISES.get(semCode);
-  const prom = fetchJsonRetry(`./data/sem/${encodeURIComponent(semCode)}.json?v=74`, 3).then((shard) => {
+  const prom = fetchJsonRetry(`./data/sem/${encodeURIComponent(semCode)}.json?v=75`, 3).then((shard) => {
     if (shard && Array.isArray(shard.courses)) {
       if (shard.rev && !CATALOG.rev) CATALOG.rev = shard.rev;
       mergeSemesterCourses(shard.courses);
@@ -1576,7 +1696,7 @@ let _fullCatalogPromise = null;
 function ensureFullCatalogLoaded() {
   if (FULL_CATALOG_READY) return Promise.resolve(true);
   if (_fullCatalogPromise) return _fullCatalogPromise;
-  _fullCatalogPromise = fetchJsonRetry("./data/catalog.json?v=74", 3).then((fullCat) => {
+  _fullCatalogPromise = fetchJsonRetry("./data/catalog.json?v=75", 3).then((fullCat) => {
     if (fullCat) {
       mergeFullCatalog(fullCat);
       CATALOG.semesters.forEach((s) => LOADED_SEMS.add(s.id.split("-")[0]));
@@ -1624,11 +1744,16 @@ async function init() {
     }
   });
 
-  // Step 3: Warm Mainland China npmmirror PDF.js + carrier CDN latency racer right after paint!
+  // Step 3: Warm PDF.js + (on China EdgeOne) tiny Brotli docx-preview assets into SW cache right after paint!
   const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 500));
   idle(() => {
     raceCdnNodes();
     ensurePdfJs().catch(() => {});
+    if (IS_CN_EDGE_HOST) {
+      ["./vendor/docx/jszip.min.js?v=26", "./vendor/docx/docx-preview.min.js?v=26"].forEach((u) =>
+        fetch(u, { priority: "low" }).catch(() => {})
+      );
+    }
     refreshLiveContributorsInBackground();
   });
 
@@ -1649,7 +1774,10 @@ const LOCAL_AVATARS = {
   "Hetu-108": "./assets/avatars/Hetu-108.jpg",
   "dandelion096": "./assets/avatars/dandelion096.jpg?v=48",
   "gogelashvilishushanik-commits": "./assets/avatars/gogelashvilishushanik-commits.jpg?v=49",
-  "Tr623567": "./assets/avatars/Tr623567.jpg?v=54",
+  "Tr623567": "./assets/avatars/Tr623567.png",
+  "shantu246": "./assets/avatars/shantu246.jpg",
+  "HsukqiLee": "./assets/avatars/HsukqiLee.jpg",
+  "PoissonSpot": "./assets/avatars/PoissonSpot.png?v=74",
 };
 
 function resolveAvatarUrl(avatar, id) {
@@ -1878,8 +2006,14 @@ function renderSidebar() {
     .join("");
 
   tabsEl.querySelectorAll(".sem-tab").forEach((btn) => {
+    btn.addEventListener("pointerenter", () => {
+      const code = (btn.dataset.sem || "").split("-")[0];
+      if (code) ensureSemesterShard(code);
+    }, { once: true });
     btn.addEventListener("click", () => {
       state.activeSemId = btn.dataset.sem;
+      const code = (btn.dataset.sem || "").split("-")[0];
+      if (code) ensureSemesterShard(code);
       renderSidebar();
     });
   });
@@ -1912,6 +2046,13 @@ function renderSidebar() {
     .join("");
 
   navEl.querySelectorAll(".course-btn").forEach((btn) => {
+    btn.addEventListener("pointerenter", () => {
+      const cid = btn.dataset.cid || "";
+      if (!cid.startsWith("2026/")) {
+        const code = (cid.split("/")[0] || "").split("-")[0];
+        if (code) ensureSemesterShard(code);
+      }
+    }, { once: true });
     btn.addEventListener("click", () => {
       navigateHash(`#/course/${encodeURIComponent(btn.dataset.cid)}`);
     });
@@ -2524,15 +2665,34 @@ function bindFileRowEvents(container, items) {
     setTimeout(() => {
       const vm = document.getElementById("viewerModal");
       if (vm && !vm.classList.contains("hidden")) return;
-      topWarmCandidates.forEach((it) => prefetchPreview(it));
-    }, cnFastWarm ? 200 : 350);
+      topWarmCandidates.forEach((it, idx) => prefetchPreview(it, idx === 0 && cnFastWarm));
+    }, cnFastWarm ? 180 : 350);
   }
+
+  container.querySelectorAll(".file-row").forEach((row) => {
+    const idxAttr = row.dataset.rowIdx;
+    if (idxAttr === undefined) return;
+    const it = items[Number(idxAttr)];
+    if (!it || !canPreview(it)) return;
+    row.addEventListener("pointerenter", () => prefetchPreview(it, true), { once: true });
+  });
+
+  container.querySelectorAll(".file-left.is-clickable").forEach((el) => {
+    const it = items[Number(el.dataset.previewIdx)];
+    if (!it) return;
+    el.addEventListener("pointerdown", () => prefetchPreview(it, false), { passive: true, once: true });
+    el.addEventListener("touchstart", () => prefetchPreview(it, false), { passive: true, once: true });
+    el.addEventListener("click", () => {
+      openViewer(it, it.k === "img" ? imagePeers : null);
+    });
+  });
 
   container.querySelectorAll(".act-preview").forEach((btn) => {
     const it = items[Number(btn.dataset.idx)];
     if (!it) return;
-    btn.addEventListener("pointerenter", () => prefetchPreview(it), { once: true });
-    btn.addEventListener("touchstart", () => prefetchPreview(it), { passive: true, once: true });
+    btn.addEventListener("pointerenter", () => prefetchPreview(it, true), { once: true });
+    btn.addEventListener("pointerdown", () => prefetchPreview(it, false), { passive: true, once: true });
+    btn.addEventListener("touchstart", () => prefetchPreview(it, false), { passive: true, once: true });
     btn.addEventListener("click", () => {
       openViewer(it, it.k === "img" ? imagePeers : null);
     });
@@ -2546,7 +2706,8 @@ function bindFileRowEvents(container, items) {
 
 function buildFileRowHtml(it, idx, overrideTitle = null) {
   const dlUrl = getEdgeUrl(it, true);
-  const previewBtn = canPreview(it)
+  const previewable = canPreview(it);
+  const previewBtn = previewable
     ? `<button type="button" class="act-btn act-preview" data-idx="${idx}">👁️ 预览</button>`
     : "";
   const bucketTag = `<span class="bucket-mini ${it.r ? "is-large" : ""}">${it.r ? "教材大包" : escapeHtml(it.b)}</span>`;
@@ -2555,8 +2716,8 @@ function buildFileRowHtml(it, idx, overrideTitle = null) {
   const badgeText = kindLabel(it.k, it.n);
 
   return `
-    <div class="file-row">
-      <div class="file-left">
+    <div class="file-row" data-row-idx="${idx}">
+      <div class="file-left${previewable ? " is-clickable" : ""}"${previewable ? ` data-preview-idx="${idx}" title="点击直接预览"` : ""}>
         <span class="kind-badge ${badgeCls}">${badgeText}</span>
         ${bucketTag}
         <span class="file-title">${escapeHtml(shownName)}</span>
@@ -3648,7 +3809,7 @@ async function loadDocxNative(item, body, altBtn, loadToken) {
 
   const isMobile = window.innerWidth <= 960;
   const domCacheKey = `${item.p}|${isMobile ? "m" : "d"}`;
-  const domHit = _docxDomCache.get(domCacheKey);
+  let domHit = _docxDomCache.get(domCacheKey);
   if (domHit && domHit.stage) {
     _docxDomCache.delete(domCacheKey);
     _docxDomCache.set(domCacheKey, domHit);
@@ -3662,6 +3823,20 @@ async function loadDocxNative(item, body, altBtn, loadToken) {
       <p>本地引擎直出排版，无需等待第三方服务器</p>
       <div class="pdf-progress-wrap"><div class="pdf-progress-bar" id="docxProgressBar" style="width:24%;"></div></div>
     </div>`;
+
+  // If background hover pre-render is already in progress for this exact file, join it instead of rendering twice!
+  const bgDocxProm = _bgDocxDecodePromises.get(domCacheKey);
+  if (bgDocxProm) {
+    await bgDocxProm.catch(() => {});
+    if (loadToken !== pdfState.renderToken) return;
+    domHit = _docxDomCache.get(domCacheKey);
+    if (domHit && domHit.stage) {
+      _docxDomCache.delete(domCacheKey);
+      _docxDomCache.set(domCacheKey, domHit);
+      mountDocxStage(body, domHit.stage.cloneNode(true), domHit.hasMath, item, altBtn);
+      return;
+    }
+  }
 
   try {
     const [docxLib, buf] = await Promise.all([
@@ -3923,8 +4098,8 @@ async function loadPdfDocument(item) {
   const loadToken = pdfState.renderToken;
   const body = document.getElementById("viewerBody");
 
-  // 1. Instant <30ms reopen from in-memory LRU cache!
-  const cached = _pdfDocCache.get(item.p);
+  // 1. Instant <30ms reopen / hover-warm hit from in-memory LRU cache!
+  let cached = _pdfDocCache.get(item.p);
   if (cached && cached.doc) {
     pdfState.doc = cached.doc;
     pdfState.baseWidth = cached.baseWidth;
@@ -3938,7 +4113,7 @@ async function loadPdfDocument(item) {
     document.getElementById("pdfPageInput").max = String(cached.doc.numPages);
     document.getElementById("pdfPageInput").value = "1";
     updatePdfModeUI();
-    await renderPdfView(1);
+    await renderPdfView(1, cached.firstPage || null);
     return;
   }
 
@@ -3948,6 +4123,32 @@ async function loadPdfDocument(item) {
       <p id="pdfLoadNote">边缘分片流式加载，支持上下滚动翻页与多页预览</p>
       <div class="pdf-progress-wrap"><div class="pdf-progress-bar" id="pdfProgressBar"></div></div>
     </div>`;
+
+  // If background hover Worker pre-decode is already in progress for this exact PDF, join it cleanly!
+  const bgPdfProm = _bgPdfDecodePromises.get(item.p);
+  if (bgPdfProm) {
+    const bar = document.getElementById("pdfProgressBar");
+    if (bar) bar.style.width = "76%";
+    await bgPdfProm.catch(() => {});
+    if (loadToken !== pdfState.renderToken) return;
+    cached = _pdfDocCache.get(item.p);
+    if (cached && cached.doc) {
+      pdfState.doc = cached.doc;
+      pdfState.baseWidth = cached.baseWidth;
+      pdfState.baseHeight = cached.baseHeight;
+      const pad = window.innerWidth <= 960 ? 32 : 56;
+      const availW = Math.max(260, Math.min(body.clientWidth || window.innerWidth, window.innerWidth) - pad);
+      const maxDefault = window.innerWidth <= 960 ? 1.4 : 1.35;
+      pdfState.scale = +Math.min(maxDefault, Math.max(0.45, availW / cached.baseWidth)).toFixed(2);
+      pdfState.autoFitDone = true;
+      document.getElementById("pdfTotalPages").textContent = String(cached.doc.numPages);
+      document.getElementById("pdfPageInput").max = String(cached.doc.numPages);
+      document.getElementById("pdfPageInput").value = "1";
+      updatePdfModeUI();
+      await renderPdfView(1, cached.firstPage || null);
+      return;
+    }
+  }
 
   const isMobileView = window.innerWidth <= 960;
   const cnFastPdf = usesCnEdgePrimary();
@@ -3988,8 +4189,11 @@ async function loadPdfDocument(item) {
 
   if (useSingleShot && prefetchedBuf && prefetchedBuf.byteLength > 0) {
     try {
+      // Zero-copy transfer to PDF.js Worker for >12MB files not stored in RAM _fileBufCache!
+      const isSharedBuf = Boolean(item.p && (_fileBufCache.has(item.p) || _fileBufInflight.has(item.p)));
+      const payloadData = new Uint8Array(isSharedBuf ? prefetchedBuf.slice(0) : prefetchedBuf);
       const loadingTask = pdfjsLib.getDocument({
-        data: new Uint8Array(prefetchedBuf.slice(0)),
+        data: payloadData,
         ...cmapOpts,
       });
       loadedDoc = await loadingTask.promise;
@@ -4064,7 +4268,7 @@ async function loadPdfDocument(item) {
     const baseVp = firstPage.getViewport({ scale: 1.0 });
     pdfState.baseWidth = baseVp.width;
     pdfState.baseHeight = baseVp.height;
-    cachePdfDoc(item.p, { doc: loadedDoc, baseWidth: baseVp.width, baseHeight: baseVp.height });
+    cachePdfDoc(item.p, { doc: loadedDoc, baseWidth: baseVp.width, baseHeight: baseVp.height, firstPage });
 
     const pad = window.innerWidth <= 960 ? 32 : 56;
     const availW = Math.max(260, Math.min(body.clientWidth || window.innerWidth, window.innerWidth) - pad);
@@ -4295,14 +4499,6 @@ async function renderPageIntoSlot(doc, pageNum, slot, token, showBadge, prefetch
   await page.render({ canvasContext: ctx, viewport }).promise;
   if (token !== pdfState.renderToken || pdfState.doc !== doc) return;
 
-  if (pageNum === 1 && cachedEntry) {
-    const snapCanvas = document.createElement("canvas");
-    snapCanvas.width = canvas.width;
-    snapCanvas.height = canvas.height;
-    snapCanvas.getContext("2d", { alpha: false }).drawImage(canvas, 0, 0);
-    cachedEntry.p1 = { canvas: snapCanvas, scale: pdfState.scale, cssW, cssH };
-  }
-
   slot.style.width = `${cssW}px`;
   slot.style.height = `${cssH}px`;
   slot.innerHTML = "";
@@ -4314,6 +4510,19 @@ async function renderPageIntoSlot(doc, pageNum, slot, token, showBadge, prefetch
     slot.appendChild(badge);
   }
   pdfState.renderedPages.add(pageNum);
+
+  if (pageNum === 1 && cachedEntry) {
+    const capturedScale = pdfState.scale;
+    setTimeout(() => {
+      try {
+        const snapCanvas = document.createElement("canvas");
+        snapCanvas.width = canvas.width;
+        snapCanvas.height = canvas.height;
+        snapCanvas.getContext("2d", { alpha: false }).drawImage(canvas, 0, 0);
+        cachedEntry.p1 = { canvas: snapCanvas, scale: capturedScale, cssW, cssH };
+      } catch {}
+    }, 0);
+  }
 }
 
 function goToPdfPage(pageNum) {

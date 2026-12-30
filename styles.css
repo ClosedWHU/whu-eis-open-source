@@ -2513,6 +2513,14 @@ a.profile-course-link:hover {
   flex-shrink: 0;
 }
 
+.file-left.is-clickable {
+  cursor: pointer;
+}
+
+.file-left.is-clickable:hover .file-title {
+  color: #BE123C;
+}
+
 .act-btn {
   display: inline-flex;
   align-items: center;
